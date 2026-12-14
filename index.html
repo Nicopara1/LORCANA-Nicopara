@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lorcana — Cartes Recherchées</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --surface: #181e29;
+      --surface-2: #222b3b;
+      --text: #f3f6fa;
+      --muted: #9aa6b8;
+      --accent: #4ea8de;
+      --foil: #f59e0b;
+      --alt: #c084fc;
+      --border: #2c374b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      padding: 1.25rem 1rem;
+      border-bottom: 1px solid var(--border);
+      background: #121720;
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 0 0.5rem; }
+    h1 { margin: 0 0 0.35rem; font-size: 1.4rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin: 0; }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.75rem;
+      padding: 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+    select, input {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.55rem 0.65rem;
+      font-size: 0.9rem;
+    }
+    .stats {
+      padding: 0.75rem 1rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 1rem;
+      padding: 1rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card img {
+      width: 100%;
+      aspect-ratio: 5 / 7;
+      object-fit: cover;
+      background: var(--surface-2);
+      display: block;
+    }
+    .card-body { padding: 0.65rem; display: flex; flex-direction: column; gap: 0.4rem; flex: 1; }
+    .card-title { font-weight: 600; font-size: 0.9rem; }
+    .card-meta { font-size: 0.75rem; color: var(--muted); }
+    .badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: auto; padding-top: 0.35rem; }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.2rem 0.45rem;
+      border-radius: 5px;
+      background: var(--surface-2);
+    }
+    .badge-qty { background: rgba(78, 168, 222, 0.2); color: #8ad0fa; }
+    .badge-foil { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .badge-alt { background: rgba(192, 132, 252, 0.2); color: #e9d5ff; }
+    .status { padding: 2rem 1rem; text-align: center; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>Disney Lorcana — Cartes Recherchées</h1>
+      <p class="subtitle">Non-foils (objectif x5) • Foils (souhaits) • Éditions alternatives</p>
+    </div>
+  </header>
+
+  <section class="controls">
+    <div class="container" style="display:contents;">
+      <label>
+        Chapitre / Set
+        <select id="filterSet"><option value="">Tous les chapitres</option></select>
+      </label>
+      <label>
+        Type de recherche
+        <select id="filterType">
+          <option value="ALL">Tous</option>
+          <option value="NON_FOIL">Non-Foil (x1 à x5)</option>
+          <option value="FOIL">Foil (Souhait)</option>
+          <option value="ALT">Édition Alternative</option>
+        </select>
+      </label>
+      <label>
+        Quantité manquante
+        <select id="filterQty">
+          <option value="">Toutes</option>
+          <option value="1">Manque 1</option>
+          <option value="2">Manque 2</option>
+          <option value="3">Manque 3</option>
+          <option value="4">Manque 4</option>
+          <option value="5">Manque 5</option>
+        </select>
+      </label>
+      <label>
+        Recherche rapide
+        <input id="filterSearch" type="search" placeholder="Nom ou n° de carte..." />
+      </label>
+      <label>
+        Trier par
+        <select id="sortBy">
+          <option value="set_num">Chapitre & Numéro</option>
+          <option value="qty_desc">Quantité manquante (décroissant)</option>
+          <option value="name_asc">Nom (A → Z)</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <div class="stats" id="stats">Chargement des données...</div>
+  <main class="grid" id="grid"></main>
+  <div class="status" id="status"></div>
+
+  <script>
+    const CSV_CANDIDATES = [
+      "./collection.csv",
+      "./export.csv",
+      "./lorcana.csv"
+    ];
+    const LORCANA_JSON_URL = "https://lorcanajson.org/files/current/en/allCards.json";
+
+    function parseCSV(text) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      if (lines.length < 2) return [];
+      const sep = lines[0].includes(";") ? ";" : ",";
+      const splitRow = (row) => {
+        const out = [];
+        let cur = "", inQuotes = false;
+        for (let i = 0; i < row.length; i++) {
+          const ch = row[i];
+          if (ch === '"') {
+            if (inQuotes && row[i + 1] === '"') { cur += '"'; i++; }
+            else inQuotes = !inQuotes;
+          } else if (ch === sep && !inQuotes) {
+            out.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur.trim());
+        return out;
+      };
+      const headers = splitRow(lines[0]).map(h => h.toLowerCase());
+      return lines.slice(1).map(line => {
+        const cols = splitRow(line);
+        const obj = {};
+        headers.forEach((h, idx) => obj[h] = cols[idx] ?? "");
+        return obj;
+      });
+    }
+
+    async function findCollectionCSV() {
+      for (const url of CSV_CANDIDATES) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (res.ok) return await res.text();
+        } catch (_) {}
+      }
+      // Repli : chercher automatiquement le premier fichier .csv listé dans le répertoire courant si possible
+      throw new Error("Aucun fichier .csv trouvé (ex. collection.csv). Vérifiez le nom du fichier CSV dans votre dépôt.");
+    }
+
+    function normalizeCardsCatalog(raw) {
+      const list = Array.isArray(raw) ? raw : (raw.cards || []);
+      const map = new Map();
+      for (const c of list) {
+        const setCode = (c.setCode || c.set || "").toUpperCase();
+        const num = String(c.number || c.collectorNumber || "").trim();
+        const key = `${setCode}|${num}`;
+        const setName = c.setName || setCode;
+        const rarity = (c.rarity || "").toLowerCase();
+        const isAlt =
+          ["enchanted", "epic", "iconic", "promo", "special"].some(r => rarity.includes(r)) ||
+          /^(P\d+|PD\d+|D23|CC\d+|Q\d+|C\d+)$/i.test(setCode) ||
+          Number(num) > 204;
+
+        const img =
+          c.images?.full ||
+          c.images?.large ||
+          c.images?.medium ||
+          c.images?.thumbnail ||
+          c.image ||
+          "";
+
+        map.set(key, {
+          name: c.fullName || c.name || `Carte #${num}`,
+          setCode,
+          setName,
+          num,
+          isAlt,
+          img
+        });
+      }
+      return map;
+    }
+
+    function buildWantedList(rows, catalog) {
+      const results = [];
+      for (const r of rows) {
+        const setCode = (r.set || r["set code"] || r.setcode || r.chapter || "").toUpperCase().trim();
+        const num = String(r.number || r.cardnumber || r["card number"] || r.num || "").trim();
+        if (!setCode && !num) continue;
+
+        const meta = catalog.get(`${setCode}|${num}`) || {
+          name: r.name || `Carte ${setCode} #${num}`,
+          setCode,
+          setName: r.setname || setCode || "Chapitre inconnu",
+          num,
+          isAlt: false,
+          img: ""
+        };
+
+        const normalOwned = parseInt(r.normal || r["normal count"] || r.owned || r.quantity || "0", 10) || 0;
+        const foilOwned = parseInt(r.foil || r["foil count"] || "0", 10) || 0;
+        const wishRaw = String(r.wishlist || r.wish || r.heart || r.wanted || "").toLowerCase().trim();
+        const isWish = ["true", "1", "yes", "oui", "x", "foil"].includes(wishRaw) || (parseInt(wishRaw, 10) > 0);
+
+        if (meta.isAlt) {
+          if (isWish) {
+            results.push({
+              ...meta,
+              kind: "ALT",
+              labelType: "Édition Alt. (Souhait)",
+              missingQty: 1
+            });
+          }
+          continue;
+        }
+
+        // Non-foil : objectif x5, si manque entre 1 et 5
+        const missingNormal = 5 - normalOwned;
+        if (missingNormal >= 1 && missingNormal <= 5) {
+          results.push({
+            ...meta,
+            kind: "NON_FOIL",
+            labelType: "Non-Foil",
+            missingQty: missingNormal
+          });
+        }
+
+        // Foil : via le cœur / wishlist
+        if (isWish || foilOwned < 0) {
+          results.push({
+            ...meta,
+            kind: "FOIL",
+            labelType: "Foil (Souhait)",
+            missingQty: 1
+          });
+        }
+      }
+      return results;
+    }
+
+    function render(items) {
+      const filterSet = document.getElementById("filterSet").value;
+      const filterType = document.getElementById("filterType").value;
+      const filterQty = document.getElementById("filterQty").value;
+      const search = document.getElementById("filterSearch").value.trim().toLowerCase();
+      const sortBy = document.getElementById("sortBy").value;
+
+      let filtered = items.filter(item => {
+        if (filterSet && item.setName !== filterSet) return false;
+        if (filterType !== "ALL" && item.kind !== filterType) return false;
+        if (filterQty && String(item.missingQty) !== filterQty) return false;
+        if (search && !`${item.name} ${item.num} ${item.setName}`.toLowerCase().includes(search)) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === "qty_desc") return b.missingQty - a.missingQty || a.name.localeCompare(b.name);
+        if (sortBy === "name_asc") return a.name.localeCompare(b.name);
+        return a.setName.localeCompare(b.setName) || (Number(a.num) - Number(b.num)) || a.num.localeCompare(b.num);
+      });
+
+      const grid = document.getElementById("grid");
+      grid.innerHTML = filtered.map(item => {
+        const badgeClass = item.kind === "FOIL" ? "badge-foil" : (item.kind === "ALT" ? "badge-alt" : "badge-qty");
+        const imgHtml = item.img
+          ? `<img src="${item.img}" alt="${item.name}" loading="lazy" />`
+          : `<div style="aspect-ratio:5/7;display:flex;align-items:center;justify-content:center;background:#222b3b;color:#9aa6b8;font-size:0.8rem;">Pas d'image</div>`;
+        return `
+          <article class="card">
+            ${imgHtml}
+            <div class="card-body">
+              <div class="card-title">${item.name}</div>
+              <div class="card-meta">${item.setName} • #${item.num}</div>
+              <div class="badges">
+                <span class="badge ${badgeClass}">${item.labelType}</span>
+                <span class="badge badge-qty">x${item.missingQty}</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      const totalMissingCards = filtered.reduce((acc, cur) => acc + cur.missingQty, 0);
+      document.getElementById("stats").innerHTML = `
+        <span><strong>${filtered.length}</strong> entrées affichées</span>
+        <span><strong>${totalMissingCards}</strong> exemplaires recherchés au total</span>
+      `;
+    }
+
+    async function init() {
+      const statusEl = document.getElementById("status");
+      try {
+        const [csvText, catalogRes] = await Promise.all([
+          findCollectionCSV(),
+          fetch(LORCANA_JSON_URL)
+        ]);
+        const catalogRaw = await catalogRes.json();
+        const catalog = normalizeCardsCatalog(catalogRaw);
+        const rows = parseCSV(csvText);
+        const items = buildWantedList(rows, catalog);
+
+        const setSelect = document.getElementById("filterSet");
+        const sets = [...new Set(items.map(i => i.setName))].sort((a, b) => a.localeCompare(b));
+        for (const s of sets) {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          setSelect.appendChild(opt);
+        }
+
+        ["filterSet", "filterType", "filterQty", "filterSearch", "sortBy"].forEach(id => {
+          document.getElementById(id).addEventListener("input", () => render(items));
+          document.getElementById(id).addEventListener("change", () => render(items));
+        });
+
+        render(items);
+        statusEl.textContent = items.length === 0 ? "Aucune carte manquante selon vos critères actuels." : "";
+      } catch (err) {
+        document.getElementById("stats").textContent = "Erreur de chargement";
+        statusEl.textContent = err.message || "Impossible de charger les données.";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
