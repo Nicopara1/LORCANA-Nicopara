@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lorcana — Cartes Recherchées</title>
+  <title>LORCANA-Nicopara — Cartes Recherchées</title>
   <style>
     :root {
       --bg: #0f131a;
@@ -93,13 +93,18 @@
     .badge-qty { background: rgba(78, 168, 222, 0.2); color: #8ad0fa; }
     .badge-foil { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
     .badge-alt { background: rgba(192, 132, 252, 0.2); color: #e9d5ff; }
-    .status { padding: 2rem 1rem; text-align: center; color: var(--muted); }
+    .status {
+      padding: 1.5rem 1rem;
+      text-align: center;
+      color: var(--muted);
+      white-space: pre-line;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="container">
-      <h1>Disney Lorcana — Cartes Recherchées</h1>
+      <h1>LORCANA-Nicopara — Cartes Recherchées</h1>
       <p class="subtitle">Non-foils (objectif x5) • Foils (souhaits) • Éditions alternatives</p>
     </div>
   </header>
@@ -153,7 +158,9 @@
     const CSV_CANDIDATES = [
       "./collection.csv",
       "./export.csv",
-      "./lorcana.csv"
+      "./lorcana.csv",
+      "./lorcana_collection.csv",
+      "./dreamborn.csv"
     ];
     const LORCANA_JSON_URL = "https://lorcanajson.org/files/current/en/allCards.json";
 
@@ -179,7 +186,7 @@
         out.push(cur.trim());
         return out;
       };
-      const headers = splitRow(lines[0]).map(h => h.toLowerCase());
+      const headers = splitRow(lines[0]).map(h => h.toLowerCase().trim());
       return lines.slice(1).map(line => {
         const cols = splitRow(line);
         const obj = {};
@@ -192,22 +199,26 @@
       for (const url of CSV_CANDIDATES) {
         try {
           const res = await fetch(url, { cache: "no-store" });
-          if (res.ok) return await res.text();
+          if (res.ok) {
+            return { text: await res.text(), source: url };
+          }
         } catch (_) {}
       }
-      // Repli : chercher automatiquement le premier fichier .csv listé dans le répertoire courant si possible
-      throw new Error("Aucun fichier .csv trouvé (ex. collection.csv). Vérifiez le nom du fichier CSV dans votre dépôt.");
+      throw new Error(
+        "Aucun fichier CSV trouvé parmi : " + CSV_CANDIDATES.join(", ") +
+        "\nVérifiez que votre fichier CSV est bien à la racine du dépôt LORCANA-Nicopara (ex. renommé en collection.csv)."
+      );
     }
 
     function normalizeCardsCatalog(raw) {
       const list = Array.isArray(raw) ? raw : (raw.cards || []);
       const map = new Map();
       for (const c of list) {
-        const setCode = (c.setCode || c.set || "").toUpperCase();
+        const setCode = String(c.setCode || c.set || "").toUpperCase().trim();
         const num = String(c.number || c.collectorNumber || "").trim();
         const key = `${setCode}|${num}`;
         const setName = c.setName || setCode;
-        const rarity = (c.rarity || "").toLowerCase();
+        const rarity = String(c.rarity || "").toLowerCase();
         const isAlt =
           ["enchanted", "epic", "iconic", "promo", "special"].some(r => rarity.includes(r)) ||
           /^(P\d+|PD\d+|D23|CC\d+|Q\d+|C\d+)$/i.test(setCode) ||
@@ -233,25 +244,35 @@
       return map;
     }
 
+    function pickField(row, names) {
+      for (const n of names) {
+        if (row[n] !== undefined && row[n] !== "") return row[n];
+      }
+      return "";
+    }
+
     function buildWantedList(rows, catalog) {
       const results = [];
       for (const r of rows) {
-        const setCode = (r.set || r["set code"] || r.setcode || r.chapter || "").toUpperCase().trim();
-        const num = String(r.number || r.cardnumber || r["card number"] || r.num || "").trim();
+        const setCode = String(pickField(r, ["set", "set code", "setcode", "set_code", "chapter"])).toUpperCase().trim();
+        const num = String(pickField(r, ["number", "card number", "cardnumber", "card_number", "num"])).trim();
         if (!setCode && !num) continue;
 
         const meta = catalog.get(`${setCode}|${num}`) || {
-          name: r.name || `Carte ${setCode} #${num}`,
+          name: pickField(r, ["name", "card name", "cardname", "title"]) || `Carte ${setCode} #${num}`,
           setCode,
-          setName: r.setname || setCode || "Chapitre inconnu",
+          setName: pickField(r, ["setname", "set name", "chapter name"]) || setCode || "Chapitre inconnu",
           num,
           isAlt: false,
           img: ""
         };
 
-        const normalOwned = parseInt(r.normal || r["normal count"] || r.owned || r.quantity || "0", 10) || 0;
-        const foilOwned = parseInt(r.foil || r["foil count"] || "0", 10) || 0;
-        const wishRaw = String(r.wishlist || r.wish || r.heart || r.wanted || "").toLowerCase().trim();
+        const normalRaw = pickField(r, ["normal", "normal count", "normal_count", "owned", "quantity", "qty", "count"]);
+        const foilRaw = pickField(r, ["foil", "foil count", "foil_count"]);
+        const wishRaw = String(pickField(r, ["wishlist", "wish", "heart", "wanted", "is_wishlist"])).toLowerCase().trim();
+
+        const normalOwned = parseInt(String(normalRaw).replace(/[^\d-]/g, ""), 10) || 0;
+        const foilOwned = parseInt(String(foilRaw).replace(/[^\d-]/g, ""), 10) || 0;
         const isWish = ["true", "1", "yes", "oui", "x", "foil"].includes(wishRaw) || (parseInt(wishRaw, 10) > 0);
 
         if (meta.isAlt) {
@@ -266,7 +287,6 @@
           continue;
         }
 
-        // Non-foil : objectif x5, si manque entre 1 et 5
         const missingNormal = 5 - normalOwned;
         if (missingNormal >= 1 && missingNormal <= 5) {
           results.push({
@@ -277,7 +297,6 @@
           });
         }
 
-        // Foil : via le cœur / wishlist
         if (isWish || foilOwned < 0) {
           results.push({
             ...meta,
@@ -342,15 +361,21 @@
     async function init() {
       const statusEl = document.getElementById("status");
       try {
-        const [csvText, catalogRes] = await Promise.all([
+        const [csvResult, catalogRes] = await Promise.all([
           findCollectionCSV(),
-          fetch(LORCANA_JSON_URL)
+          fetch(LORCANA_JSON_URL, { cache: "no-store" })
         ]);
+        if (!catalogRes.ok) {
+          throw new Error("Impossible de charger le catalogue des cartes (HTTP " + catalogRes.status + ").");
+        }
         const catalogRaw = await catalogRes.json();
         const catalog = normalizeCardsCatalog(catalogRaw);
-        const rows = parseCSV(csvText);
-        const items = buildWantedList(rows, catalog);
+        const rows = parseCSV(csvResult.text);
+        if (rows.length === 0) {
+          throw new Error(`Le fichier ${csvResult.source} a été trouvé mais ne contient aucune ligne exploitable.`);
+        }
 
+        const items = buildWantedList(rows, catalog);
         const setSelect = document.getElementById("filterSet");
         const sets = [...new Set(items.map(i => i.setName))].sort((a, b) => a.localeCompare(b));
         for (const s of sets) {
@@ -366,10 +391,12 @@
         });
 
         render(items);
-        statusEl.textContent = items.length === 0 ? "Aucune carte manquante selon vos critères actuels." : "";
+        statusEl.textContent = items.length === 0
+          ? `Source ${csvResult.source} chargée (${rows.length} lignes lues), mais aucune carte ne correspond aux critères (manquant entre 1 et 5 en non-foil ou souhait/cœur).`
+          : `Source : ${csvResult.source} (${rows.length} lignes lues).`;
       } catch (err) {
         document.getElementById("stats").textContent = "Erreur de chargement";
-        statusEl.textContent = err.message || "Impossible de charger les données.";
+        statusEl.textContent = err.message || "Erreur inconnue lors du chargement.";
       }
     }
 
