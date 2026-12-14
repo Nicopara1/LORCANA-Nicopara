@@ -105,7 +105,7 @@
   <header>
     <div class="container">
       <h1>LORCANA-Nicopara — Cartes Recherchées</h1>
-      <p class="subtitle">Non-foils (objectif x5) • Foils (souhaits) • Éditions alternatives</p>
+      <p class="subtitle">Non-foils (objectif x5) • Foils • Éditions alternatives</p>
     </div>
   </header>
 
@@ -120,7 +120,7 @@
         <select id="filterType">
           <option value="ALL">Tous</option>
           <option value="NON_FOIL">Non-Foil (x1 à x5)</option>
-          <option value="FOIL">Foil (Souhait)</option>
+          <option value="FOIL">Foil</option>
           <option value="ALT">Édition Alternative</option>
         </select>
       </label>
@@ -158,14 +158,18 @@
     const CSV_CANDIDATES = [
       "./collection.csv",
       "./export.csv",
-      "./lorcana.csv",
-      "./lorcana_collection.csv",
-      "./dreamborn.csv"
+      "./lorcana.csv"
     ];
     const LORCANA_JSON_URL = "https://lorcanajson.org/files/current/en/allCards.json";
 
+    function normalizeSetKey(val) {
+      const s = String(val || "").trim().toUpperCase();
+      if (/^\d+$/.test(s)) return String(parseInt(s, 10));
+      return s;
+    }
+
     function parseCSV(text) {
-      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (lines.length < 2) return [];
       const sep = lines[0].includes(";") ? ";" : ",";
       const splitRow = (row) => {
@@ -200,35 +204,32 @@
       for (const url of CSV_CANDIDATES) {
         try {
           const res = await fetch(url, { cache: "no-store" });
-          if (res.ok) {
-            return { text: await res.text(), source: url };
-          }
+          if (res.ok) return { text: await res.text(), source: url };
           errors.push(`${url} (HTTP ${res.status})`);
         } catch (e) {
           errors.push(`${url} (${e.message || "erreur réseau"})`);
         }
       }
-      throw new Error("Fichier CSV introuvable sur le dépôt :\n" + errors.join(" • "));
+      throw new Error("Fichier CSV introuvable :\n" + errors.join(" • "));
     }
 
     async function tryLoadCatalog() {
       try {
         const res = await fetch(LORCANA_JSON_URL, { cache: "no-store" });
-        if (!res.ok) {
-          return { map: new Map(), note: `Catalogue externe indisponible (HTTP ${res.status})` };
-        }
+        if (!res.ok) return { map: new Map(), note: `Catalogue indisponible (HTTP ${res.status})` };
         const raw = await res.json();
         const list = Array.isArray(raw) ? raw : (raw.cards || []);
         const map = new Map();
         for (const c of list) {
-          const setCode = String(c.setCode || c.set || "").toUpperCase().trim();
+          const rawSet = String(c.setCode || c.setNumber || c.set || "").trim();
+          const setKey = normalizeSetKey(rawSet);
           const num = String(c.number || c.collectorNumber || "").trim();
-          const key = `${setCode}|${num}`;
-          const setName = c.setName || setCode;
+          const key = `${setKey}|${num}`;
+          const setName = c.setName || (setKey ? `Chapitre ${setKey}` : "Chapitre inconnu");
           const rarity = String(c.rarity || "").toLowerCase();
           const isAlt =
             ["enchanted", "epic", "iconic", "promo", "special"].some(r => rarity.includes(r)) ||
-            /^(P\d+|PD\d+|D23|CC\d+|Q\d+|C\d+)$/i.test(setCode) ||
+            /^(P\d+|PD\d+|D23|CC\d+|Q\d+|C\d+)$/i.test(rawSet) ||
             Number(num) > 204;
 
           const img =
@@ -241,7 +242,7 @@
 
           map.set(key, {
             name: c.fullName || c.name || `Carte #${num}`,
-            setCode,
+            setKey,
             setName,
             num,
             isAlt,
@@ -254,65 +255,54 @@
       }
     }
 
-    function pickField(row, names) {
-      for (const n of names) {
-        if (row[n] !== undefined && row[n] !== "") return row[n];
-      }
-      return "";
-    }
-
     function buildWantedList(rows, catalog) {
       const results = [];
       for (const r of rows) {
-        const setCode = String(pickField(r, ["set", "set code", "setcode", "set_code", "chapter"])).toUpperCase().trim();
-        const num = String(pickField(r, ["number", "card number", "cardnumber", "card_number", "num"])).trim();
-        if (!setCode && !num) continue;
+        const rawSet = r["set number"] ?? r.set ?? r["set code"] ?? r.chapter ?? "";
+        const setKey = normalizeSetKey(rawSet);
+        const num = String(r["card number"] ?? r.number ?? r.num ?? "").trim();
+        const variant = String(r.variant ?? "").toLowerCase().trim();
+        const count = parseInt(String(r.count ?? r.quantity ?? "0").replace(/[^\d-]/g, ""), 10) || 0;
+        const rarityCsv = String(r.rarity ?? "").toLowerCase().trim();
 
-        const meta = catalog.get(`${setCode}|${num}`) || {
-          name: pickField(r, ["name", "card name", "cardname", "title"]) || `Carte ${setCode} #${num}`,
-          setCode,
-          setName: pickField(r, ["setname", "set name", "chapter name"]) || setCode || "Chapitre inconnu",
-          num,
-          isAlt: false,
-          img: ""
-        };
+        if (!setKey && !num) continue;
 
-        const normalRaw = pickField(r, ["normal", "normal count", "normal_count", "owned", "quantity", "qty", "count"]);
-        const foilRaw = pickField(r, ["foil", "foil count", "foil_count"]);
-        const wishRaw = String(pickField(r, ["wishlist", "wish", "heart", "wanted", "is_wishlist"])).toLowerCase().trim();
+        const meta = catalog.get(`${setKey}|${num}`);
+        const isAlt = Boolean(meta?.isAlt) || ["enchanted", "epic", "iconic", "promo", "special"].some(x => rarityCsv.includes(x));
+        const name = meta?.name || r.name || `Carte #${num}`;
+        const setName = meta?.setName || (setKey ? `Chapitre ${setKey}` : "Chapitre inconnu");
+        const img = meta?.img || "";
 
-        const normalOwned = parseInt(String(normalRaw).replace(/[^\d-]/g, ""), 10) || 0;
-        const foilOwned = parseInt(String(foilRaw).replace(/[^\d-]/g, ""), 10) || 0;
-        const isWish = ["true", "1", "yes", "oui", "x", "foil"].includes(wishRaw) || (parseInt(wishRaw, 10) > 0);
-
-        if (meta.isAlt) {
-          if (isWish) {
+        if (variant === "foil") {
+          if (count > 0) {
             results.push({
-              ...meta,
-              kind: "ALT",
-              labelType: "Édition Alt. (Souhait)",
+              name,
+              setKey,
+              setName,
+              num,
+              isAlt,
+              img,
+              kind: isAlt ? "ALT" : "FOIL",
+              labelType: isAlt ? "Édition Alt. (Foil)" : "Foil",
               missingQty: 1
             });
           }
           continue;
         }
 
-        const missingNormal = 5 - normalOwned;
+        // Non-foil : objectif x5 si manquant entre 1 et 5
+        const missingNormal = 5 - count;
         if (missingNormal >= 1 && missingNormal <= 5) {
           results.push({
-            ...meta,
-            kind: "NON_FOIL",
-            labelType: "Non-Foil",
+            name,
+            setKey,
+            setName,
+            num,
+            isAlt,
+            img,
+            kind: isAlt ? "ALT" : "NON_FOIL",
+            labelType: isAlt ? "Édition Alt." : "Non-Foil",
             missingQty: missingNormal
-          });
-        }
-
-        if (isWish || foilOwned < 0) {
-          results.push({
-            ...meta,
-            kind: "FOIL",
-            labelType: "Foil (Souhait)",
-            missingQty: 1
           });
         }
       }
@@ -326,7 +316,7 @@
       const search = document.getElementById("filterSearch").value.trim().toLowerCase();
       const sortBy = document.getElementById("sortBy").value;
 
-      let filtered = items.filter(item => {
+      const filtered = items.filter(item => {
         if (filterSet && item.setName !== filterSet) return false;
         if (filterType !== "ALL" && item.kind !== filterType) return false;
         if (filterQty && String(item.missingQty) !== filterQty) return false;
@@ -337,7 +327,7 @@
       filtered.sort((a, b) => {
         if (sortBy === "qty_desc") return b.missingQty - a.missingQty || a.name.localeCompare(b.name);
         if (sortBy === "name_asc") return a.name.localeCompare(b.name);
-        return a.setName.localeCompare(b.setName) || (Number(a.num) - Number(b.num)) || a.num.localeCompare(b.num);
+        return (Number(a.setKey) - Number(b.setKey)) || a.setName.localeCompare(b.setName) || (Number(a.num) - Number(b.num));
       });
 
       const grid = document.getElementById("grid");
@@ -374,12 +364,10 @@
         const csvResult = await findCollectionCSV();
         const catalogResult = await tryLoadCatalog();
         const rows = parseCSV(csvResult.text);
-        if (rows.length === 0) {
-          throw new Error(`Le fichier ${csvResult.source} a été trouvé mais ne contient aucune ligne exploitable.`);
-        }
-
         const items = buildWantedList(rows, catalogResult.map);
+
         const setSelect = document.getElementById("filterSet");
+        setSelect.innerHTML = '<option value="">Tous les chapitres</option>';
         const sets = [...new Set(items.map(i => i.setName))].sort((a, b) => a.localeCompare(b));
         for (const s of sets) {
           const opt = document.createElement("option");
@@ -389,14 +377,14 @@
         }
 
         ["filterSet", "filterType", "filterQty", "filterSearch", "sortBy"].forEach(id => {
-          document.getElementById(id).addEventListener("input", () => render(items));
-          document.getElementById(id).addEventListener("change", () => render(items));
+          const el = document.getElementById(id);
+          el.oninput = () => render(items);
+          el.onchange = () => render(items);
         });
 
         render(items);
         statusEl.textContent =
-          `Source : ${csvResult.source} (${rows.length} lignes lues) • ${catalogResult.note}.` +
-          (items.length === 0 ? "\nAucune carte ne correspond aux critères (manquant entre 1 et 5 en non-foil ou souhait/cœur)." : "");
+          `Source : ${csvResult.source} (${rows.length} lignes lues) • ${catalogResult.note} (${catalogResult.map.size} cartes en base).`;
       } catch (err) {
         document.getElementById("stats").textContent = "Erreur de chargement";
         statusEl.textContent = err.message || "Erreur inconnue lors du chargement.";
