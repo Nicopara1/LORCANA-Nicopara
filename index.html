@@ -88,10 +88,10 @@
       gap: 0.3rem;
       background: var(--surface-2);
       color: var(--muted);
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       padding: 0.5rem;
       text-align: center;
-      word-break: break-word;
+      word-break: break-all;
     }
     .card-body { padding: 0.65rem; display: flex; flex-direction: column; gap: 0.4rem; flex: 1; }
     .card-title { font-weight: 600; font-size: 0.9rem; }
@@ -178,9 +178,11 @@
       "./export.csv",
       "./lorcana.csv"
     ];
-    const CATALOG_URLS = [
-      { lang: "fr", url: "https://lorcanajson.org/files/current/fr/allCards.json" },
-      { lang: "en", url: "https://lorcanajson.org/files/current/en/allCards.json" }
+
+    const REMOTE_SOURCES = [
+      { id: "LorcanaJSON FR", url: "https://lorcanajson.org/files/current/fr/allCards.json", lang: "fr" },
+      { id: "LorcanaJSON EN", url: "https://lorcanajson.org/files/current/en/allCards.json", lang: "en" },
+      { id: "LorcanaAPI Cards", url: "https://api.lorcana-api.com/cards/all", lang: "en" }
     ];
 
     function normalizeSetKey(val) {
@@ -251,10 +253,14 @@
 
     function extractImageUrl(cardObj) {
       if (!cardObj || typeof cardObj !== "object") return "";
-      if (typeof cardObj.image === "string" && cardObj.image.startsWith("http")) return cardObj.image;
+      for (const directKey of ["image", "Image", "image_url", "imageUrl"]) {
+        if (typeof cardObj[directKey] === "string" && cardObj[directKey].startsWith("http")) {
+          return cardObj[directKey];
+        }
+      }
       const imgs = cardObj.images;
       if (imgs && typeof imgs === "object") {
-        for (const k of ["full", "large", "medium", "thumbnail", "small", "normal"]) {
+        for (const k of ["full", "large", "medium", "thumbnail", "small", "normal", "artCrop"]) {
           if (typeof imgs[k] === "string" && imgs[k].startsWith("http")) return imgs[k];
         }
         for (const val of Object.values(imgs)) {
@@ -267,6 +273,7 @@
     function extractCardsList(raw) {
       if (Array.isArray(raw)) return raw;
       if (Array.isArray(raw?.cards)) return raw.cards;
+      if (Array.isArray(raw?.data)) return raw.data;
       if (raw?.sets && typeof raw.sets === "object") {
         const merged = [];
         for (const [setCode, setData] of Object.entries(raw.sets)) {
@@ -284,22 +291,23 @@
       const list = extractCardsList(raw);
       const map = new Map();
       for (const c of list) {
-        const rawSet = String(c.setCode || c.setNumber || c.set || "").trim();
+        const rawSet = String(c.setCode || c.Set_Num || c.setNumber || c.set || "").trim();
         const setKey = normalizeSetKey(rawSet);
-        const num = String(c.number || c.collectorNumber || "").trim();
+        const num = String(c.number || c.Card_Num || c.collectorNumber || "").trim();
         if (!setKey && !num) continue;
 
         const key = `${setKey}|${num}`;
-        const setName = c.setName || (setKey ? `Chapitre ${setKey}` : "Chapitre inconnu");
-        const rarityLabel = normalizeRarityLabel(c.rarity);
-        const rarityLower = String(c.rarity || "").toLowerCase();
+        const setName = c.setName || c.Set_Name || (setKey ? `Chapitre ${setKey}` : "Chapitre inconnu");
+        const rarityRaw = c.rarity || c.Rarity || "";
+        const rarityLabel = normalizeRarityLabel(rarityRaw);
+        const rarityLower = String(rarityRaw).toLowerCase();
         const isAlt =
           ["enchanted", "epic", "iconic", "promo", "special", "enchantée", "épique", "iconique"].some(r => rarityLower.includes(r)) ||
           /^(P\d+|PD\d+|D23|CC\d+|Q\d+|C\d+)$/i.test(rawSet) ||
           Number(num) > 204;
 
         map.set(key, {
-          name: c.fullName || c.name || `Carte #${num}`,
+          name: c.fullName || c.name || c.Name || `Carte #${num}`,
           setKey,
           setName,
           num,
@@ -311,36 +319,35 @@
       return map;
     }
 
-    async function loadCatalogs() {
-      let frMap = new Map();
-      let enMap = new Map();
-      const notes = [];
+    async function fetchRemoteCatalogs() {
+      const catalogsByLang = { fr: new Map(), en: new Map() };
+      const logs = [];
 
-      try {
-        const resFr = await fetch(CATALOG_URLS[0].url, { cache: "no-store" });
-        if (resFr.ok) {
-          frMap = buildCatalogMapFromRaw(await resFr.json());
-          notes.push(`FR : ${frMap.size} cartes`);
-        } else {
-          notes.push(`FR : HTTP ${resFr.status}`);
+      for (const src of REMOTE_SOURCES) {
+        try {
+          const res = await fetch(src.url, { cache: "no-store" });
+          if (!res.ok) {
+            logs.push(`${src.id} : HTTP ${res.status}`);
+            continue;
+          }
+          const raw = await res.json();
+          const map = buildCatalogMapFromRaw(raw);
+          if (map.size > 0) {
+            for (const [k, v] of map.entries()) {
+              if (!catalogsByLang[src.lang].has(k)) {
+                catalogsByLang[src.lang].set(k, v);
+              }
+            }
+            logs.push(`${src.id} : ${map.size} cartes`);
+          } else {
+            logs.push(`${src.id} : 0 carte extraite`);
+          }
+        } catch (e) {
+          logs.push(`${src.id} : ${e.message || "Failed to fetch"}`);
         }
-      } catch (e) {
-        notes.push(`FR : ${e.message || "erreur"}`);
       }
 
-      try {
-        const resEn = await fetch(CATALOG_URLS[1].url, { cache: "no-store" });
-        if (resEn.ok) {
-          enMap = buildCatalogMapFromRaw(await resEn.json());
-          notes.push(`EN : ${enMap.size} cartes`);
-        } else {
-          notes.push(`EN : HTTP ${resEn.status}`);
-        }
-      } catch (e) {
-        notes.push(`EN : ${e.message || "erreur"}`);
-      }
-
-      return { frMap, enMap, note: notes.join(" • ") };
+      return { frMap: catalogsByLang.fr, enMap: catalogsByLang.en, summary: logs.join(" • ") };
     }
 
     function buildWantedList(rows, frMap, enMap) {
@@ -359,7 +366,6 @@
         const frMeta = frMap.get(key);
         const enMeta = enMap.get(key);
 
-        // Priorité français : FR catalogue -> nom CSV -> EN catalogue
         const name = frMeta?.name || r.name || enMeta?.name || `Carte #${num}`;
         const setName = frMeta?.setName || enMeta?.setName || (setKey ? `Chapitre ${setKey}` : "Chapitre inconnu");
         const rarity = frMeta?.rarity || (r.rarity ? rarityCsv : enMeta?.rarity) || "Inconnue";
@@ -384,7 +390,6 @@
           continue;
         }
 
-        // Non-foil : utilisation directe de Count comme quantité manquante
         if (count >= 1) {
           results.push({
             name,
@@ -462,9 +467,9 @@
       const statusEl = document.getElementById("status");
       try {
         const csvResult = await findCollectionCSV();
-        const catalogs = await loadCatalogs();
+        const remote = await fetchRemoteCatalogs();
         const rows = parseCSV(csvResult.text);
-        const items = buildWantedList(rows, catalogs.frMap, catalogs.enMap);
+        const items = buildWantedList(rows, remote.frMap, remote.enMap);
 
         const setSelect = document.getElementById("filterSet");
         setSelect.innerHTML = '<option value="">Tous les chapitres</option>';
@@ -493,7 +498,7 @@
         });
 
         render(items);
-        statusEl.textContent = `Source : ${csvResult.source} (${rows.length} lignes lues) • ${catalogs.note}.`;
+        statusEl.textContent = `Source : ${csvResult.source} (${rows.length} lignes lues)\n${remote.summary}`;
       } catch (err) {
         document.getElementById("stats").textContent = "Erreur de chargement";
         statusEl.textContent = err.message || "Erreur inconnue lors du chargement.";
