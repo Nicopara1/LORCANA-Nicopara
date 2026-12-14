@@ -1,0 +1,114 @@
+Set Number,Card Number,Variant,Count,Name,Color,Rarity
+003,33,foil,3,"Pride Lands - Pride Rock",Amber,Rare
+003,67,foil,2,"The Queen's Castle - Mirror Chamber",Amethyst,Rare
+003,101,foil,1,"Fang - River City",Emerald,Rare
+003,168,foil,3,"Belle's House - Maurice's Workshop",Sapphire,Rare
+003,170,foil,3,"Motunui - Island Paradise",Sapphire,Uncommon
+003,202,foil,2,"Maui's Place of Exile - Hidden Island",Steel,Rare
+004,34,foil,3,"The Underworld - River Styx",Amber,Rare
+004,67,foil,1,"Casa Madrigal - Casita",Amethyst,Common
+004,68,foil,4,"Ursula's Lair - Eye of the Storm",Amethyst,Rare
+004,101,foil,1,"Hidden Cove - Tranquil Haven",Emerald,Common
+004,102,foil,4,"Ursula's Garden - Full of the Unfortunate",Emerald,Rare
+004,135,foil,3,"Snuggly Duckling - Disreputable Pub",Ruby,Rare
+004,169,foil,2,"Ariel's Grotto - A Secret Place",Sapphire,Rare
+004,203,foil,3,"The Wall - Border Fortress",Steel,Rare
+005,33,foil,2,"Rapunzel's Tower - Secluded Prison",Amber,Uncommon
+005,34,foil,4,"Pride Lands - Jungle Oasis",Amber,Rare
+005,67,foil,4,"Elsa's Ice Palace - Place of Solitude",Amethyst,Rare
+005,68,foil,4,"The Library - A Gift for Belle",Amethyst,Uncommon
+005,101,foil,2,"Sherwood Forest - Outlaw Hideaway",Emerald,Rare
+005,102,foil,3,"Tropical Rainforest - Jaguar Lair",Emerald,Uncommon
+005,135,foil,4,"Sugar Rush Speedway - Starting Line",Ruby,Rare
+005,136,foil,2,"Ratigan's Party - Seedy Back Room",Ruby,Uncommon
+005,169,foil,4,"The Great Illuminary - Radiant Ballroom",Sapphire,Rare
+005,170,foil,4,"Merlin's Cottage - The Wizard's Home",Sapphire,Uncommon
+005,203,foil,4,"Bad-Anon - Villain Support Center",Steel,Rare
+005,204,foil,4,"Seven Dwarfs' Mine - Secure Fortress",Steel,Uncommon
+006,135,normal,2,"Flotilla - Coconut Armada",Ruby,Rare
+007,118,normal,2,"The Return of Hercules",Emerald,Legendary
+007,143,normal,1,"Ratigan - Nefarious Criminal",Ruby,Legendary
+007,162,normal,3,"Tamatoa - Happy as a Clam",Sapphire,Legendary
+008,137,normal,3,"Lilo - Causing an Uproar",Ruby,Legendary
+008,165,normal,1,"Nani - Heist Mastermind",Sapphire,Rare
+008,167,normal,1,"Ratigan - Greedy Genius",Sapphire,Legendary
+008,198,normal,1,"Namaari - Single-Minded Rival",Steel,Legendary
+009,1,normal,1,"The Queen - Conceited Ruler",Amber,Rare
+009,151,normal,1,"Hades - Infernal Schemer",Sapphire,Legendary
+010,3,normal,1,"Rapunzel - Ready for Adventure",Amber,Legendary
+011,22,normal,3,"Pocahontas - Peacekeeper",Amber,Legendary
+011,50,normal,1,"Anna - Soothing Sister",Amethyst,Legendary
+011,92,normal,1,"Tod - Knows All the Tricks",Emerald,Legendary
+011,103,normal,1,"Wreck-It Ralph - Raging Wrecker",Ruby,Legendary
+011,123,normal,3,"Elsa - Ice Artisan",Ruby,Legendary
+011,150,normal,1,"Darkwing Duck - Dashing Gadgeteer",Sapphire,Super Rare
+012,12,normal,1,"Monterey Jack - Hypnotized by Cheese",Amber,Rare
+012,15,normal,1,"Woody - Jungle Guide",Amber,Legendary
+012,32,normal,2,"When You Need Help, Just Call",Amber,Rare
+012,37,normal,1,"Snow White - Merry as the Morning",Amethyst,Legendary
+012,49,normal,1,"Mrs. Incredible - Super Stretchy",Amethyst,Rare
+012,68,normal,1,"Ring of Stones - Place of Legends",Amethyst,Rare
+012,82,normal,1,"Milo Thatch - Getting His Hands Dirty",Emerald,Super Rare
+012,92,normal,1,"Cruella De Vil - Judgmental Traveler",Emerald,Rare
+012,121,normal,1,"Jack-Jack Parr - Incredible Potential",Ruby,Super Rare
+012,126,normal,1,"Sid Phillips - Toy Surgeon",Ruby,Legendary
+012,127,normal,1,"Mr. Incredible - Super Strong",Ruby,Legendary
+012,135,normal,2,"Remote Inklands - Desert Ruins",Ruby,Rare
+012,145,normal,1,"Gadget Hackwrench - Resourceful Mechanic",Sapphire,Super Rare
+012,190,normal,1,"Omnidroid - V.10",Steel,Rare
+012,194,normal,1,"Fergus - Outpost Builder",Steel,Super Rare
+013,24,normal,2,"Sulley - The New Boss",Amber,Super Rare
+013,27,normal,1,"Pocahontas & Meeko - Adventurous Friends",Amber-Amethyst,Legendary
+013,31,normal,1,"Lilo & Stitch - Fun-Loving Friends",Amber-Steel,Super Rare
+013,95,normal,1,"Rapunzel - Escaping the Tower",Emerald,Super Rare
+013,97,normal,2,"Mushu - Stealthy Dragon",Emerald,Legendary
+013,99,normal,1,"Mickey Mouse & Minnie Mouse - Adventuring Duo",Emerald-Sapphire,Legendary
+013,120,normal,1,"Grandma Wu - Fierce Red Panda",Ruby,Rare
+013,132,normal,1,"Belle & Beast - Certain as the Sun",Ruby-Sapphire,Super Rare
+013,146,normal,1,"Merlin - Envisioning the Future",Sapphire,Rare
+013,163,normal,1,"Henry J. Waternoose III - Chief Executive Officer",Sapphire,Rare
+014,11,normal,5,"Nick Wilde - Inquisitive Harbormaster",Amber,Rare
+014,14,normal,3,"Nick Wilde - Toy Drive Officer",Amber,Super Rare
+014,18,normal,3,"Lionheart - Incumbent Mayor",Amber,Rare
+014,19,normal,4,"Aurora - Delightful Musician",Amber,Legendary
+014,27,normal,3,"Shed Your Weary Load",Amber,Rare
+014,28,normal,4,"Never Too Far Apart",Amber,Rare
+014,29,normal,1,"Remember Me",Amber,Super Rare
+014,44,normal,3,"Mamá Coco - Visiting the Park",Amethyst,Rare
+014,51,normal,4,"Mamá Imelda - No-Nonsense Ancestor",Amethyst,Rare
+014,54,normal,2,"Dante - Loyal Alebrije",Amethyst,Super Rare
+014,55,normal,2,"Rapunzel - Outgoing Artist",Amethyst,Legendary
+014,57,normal,2,"Merlin - Profoundly Curious",Amethyst,Super Rare
+014,59,normal,1,"Madam Mim - Resourceful Trickster",Amethyst,Legendary
+014,83,normal,1,"Shere Khan - Ruthless Entrepreneur",Emerald,Super Rare
+014,86,normal,3,"Fred - Awesome Boss",Emerald,Rare
+014,88,normal,3,"Don Karnage - Debonair Pirate",Emerald,Super Rare
+014,89,normal,2,"Max Goof - Karaoke Star",Emerald,Legendary
+014,90,normal,2,"Belle - Exceptional Writer",Emerald,Legendary
+014,93,normal,1,"Honey Lemon - Testing the Limits",Emerald,Rare
+014,95,normal,4,"Above the Crowd",Emerald,Rare
+014,97,normal,1,"This Is Business",Emerald,Rare
+014,100,normal,1,"Belle's City Guide",Emerald,Rare
+014,101,normal,1,"Leaning Tower of Cheese-a",Emerald,Rare
+014,105,normal,3,"Goofy - Dancing Superstar",Ruby,Rare
+014,106,normal,3,"Héctor Rivera - Worldwide Sensation",Ruby,Legendary
+014,119,normal,3,"Pepita - Imelda's Right Hand",Ruby,Super Rare
+014,121,normal,3,"Héctor Rivera - Gone to Pieces",Ruby,Rare
+014,125,normal,1,"Wasabi - Called into Battle",Ruby,Super Rare
+014,127,normal,5,"Mulan - Martial Arts Master",Ruby,Legendary
+014,133,normal,3,"The Torn Corner",Ruby,Rare
+014,152,normal,2,"Thomas O'Malley - Savvy Vagabond",Sapphire,Super Rare
+014,153,normal,2,"Duchess - Cosmopolitan Cat",Sapphire,Rare
+014,155,normal,2,"Minnie Mouse - Urban Visionary",Sapphire,Super Rare
+014,156,normal,3,"Ariel - Collector of Oddities",Sapphire,Legendary
+014,157,normal,2,"Cinderella - Unintentional Icon",Sapphire,Super Rare
+014,158,normal,4,"Baymax - Amped Up",Sapphire,Legendary
+014,171,normal,1,"Flash - Efficient Clerk",Steel,Rare
+014,172,normal,3,"Arthur - Merlin's Assistant",Steel,Rare
+014,187,normal,3,"Marie - Caught in the Act",Steel,Rare
+014,192,normal,1,"Kit Cloudkicker - Sure Shot",Steel,Super Rare
+014,193,normal,4,"Arthur - Jousting Knight",Steel,Super Rare
+014,195,normal,4,"Shere Khan - Khan Industries CEO",Steel,Legendary
+014,196,normal,2,"Tiana - Party Hostess",Steel,Legendary
+014,197,normal,1,"Jousting Match",Steel,Rare
+014,204,normal,2,"Khan Industries - Greenway Landmark",Steel,Rare
