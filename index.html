@@ -34,7 +34,7 @@
     .subtitle { color: var(--muted); font-size: 0.9rem; margin: 0; }
     .controls {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
       gap: 0.75rem;
       padding: 1rem;
       background: var(--surface);
@@ -116,6 +116,10 @@
         <select id="filterSet"><option value="">Tous les chapitres</option></select>
       </label>
       <label>
+        Rareté
+        <select id="filterRarity"><option value="">Toutes les raretés</option></select>
+      </label>
+      <label>
         Type de recherche
         <select id="filterType">
           <option value="ALL">Tous</option>
@@ -160,12 +164,30 @@
       "./export.csv",
       "./lorcana.csv"
     ];
-    const LORCANA_JSON_URL = "https://lorcanajson.org/files/current/en/allCards.json";
+    const CATALOG_URLS = [
+      { lang: "fr", url: "https://lorcanajson.org/files/current/fr/allCards.json" },
+      { lang: "en", url: "https://lorcanajson.org/files/current/en/allCards.json" }
+    ];
 
     function normalizeSetKey(val) {
       const s = String(val || "").trim().toUpperCase();
       if (/^\d+$/.test(s)) return String(parseInt(s, 10));
       return s;
+    }
+
+    function normalizeRarityLabel(rawRarity) {
+      const r = String(rawRarity || "").trim().toLowerCase();
+      if (!r) return "Inconnue";
+      if (r.includes("common") && !r.includes("uncommon") || r.includes("commune") && !r.includes("peu")) return "Commune";
+      if (r.includes("uncommon") || r.includes("peu commune")) return "Peu commune";
+      if (r.includes("super") && (r.includes("rare"))) return "Super rare";
+      if (r === "rare" || r.includes("rare") && !r.includes("super")) return "Rare";
+      if (r.includes("legendary") || r.includes("légendaire")) return "Légendaire";
+      if (r.includes("enchanted") || r.includes("enchantée")) return "Enchantée";
+      if (r.includes("epic") || r.includes("épique")) return "Épique";
+      if (r.includes("iconic") || r.includes("iconique")) return "Iconique";
+      if (r.includes("promo")) return "Promo";
+      return rawRarity.trim();
     }
 
     function parseCSV(text) {
@@ -213,46 +235,76 @@
       throw new Error("Fichier CSV introuvable :\n" + errors.join(" • "));
     }
 
-    async function tryLoadCatalog() {
-      try {
-        const res = await fetch(LORCANA_JSON_URL, { cache: "no-store" });
-        if (!res.ok) return { map: new Map(), note: `Catalogue indisponible (HTTP ${res.status})` };
-        const raw = await res.json();
-        const list = Array.isArray(raw) ? raw : (raw.cards || []);
-        const map = new Map();
-        for (const c of list) {
-          const rawSet = String(c.setCode || c.setNumber || c.set || "").trim();
-          const setKey = normalizeSetKey(rawSet);
-          const num = String(c.number || c.collectorNumber || "").trim();
-          const key = `${setKey}|${num}`;
-          const setName = c.setName || (setKey ? `Chapitre ${setKey}` : "Chapitre inconnu");
-          const rarity = String(c.rarity || "").toLowerCase();
-          const isAlt =
-            ["enchanted", "epic", "iconic", "promo", "special"].some(r => rarity.includes(r)) ||
-            /^(P\d+|PD\d+|D23|CC\d+|Q\d+|C\d+)$/i.test(rawSet) ||
-            Number(num) > 204;
+    function extractImageUrl(cardObj) {
+      return (
+        cardObj?.images?.full ||
+        cardObj?.images?.large ||
+        cardObj?.images?.medium ||
+        cardObj?.images?.thumbnail ||
+        cardObj?.image ||
+        ""
+      );
+    }
 
-          const img =
-            c.images?.full ||
-            c.images?.large ||
-            c.images?.medium ||
-            c.images?.thumbnail ||
-            c.image ||
-            "";
-
-          map.set(key, {
-            name: c.fullName || c.name || `Carte #${num}`,
-            setKey,
-            setName,
-            num,
-            isAlt,
-            img
-          });
+    function extractCardsList(raw) {
+      if (Array.isArray(raw)) return raw;
+      if (Array.isArray(raw?.cards)) return raw.cards;
+      if (raw?.sets && typeof raw.sets === "object") {
+        const merged = [];
+        for (const [setCode, setData] of Object.entries(raw.sets)) {
+          const cards = Array.isArray(setData?.cards) ? setData.cards : [];
+          for (const c of cards) {
+            merged.push({ ...c, setCode: c.setCode || setCode, setName: c.setName || setData?.name });
+          }
         }
-        return { map, note: "Catalogue externe chargé" };
-      } catch (e) {
-        return { map: new Map(), note: `Catalogue externe non chargé (${e.message || "Failed to fetch"})` };
+        return merged;
       }
+      return [];
+    }
+
+    async function tryLoadCatalog() {
+      for (const target of CATALOG_URLS) {
+        try {
+          const res = await fetch(target.url, { cache: "no-store" });
+          if (!res.ok) continue;
+          const raw = await res.json();
+          const list = extractCardsList(raw);
+          if (!list.length) continue;
+
+          const map = new Map();
+          for (const c of list) {
+            const rawSet = String(c.setCode || c.setNumber || c.set || "").trim();
+            const setKey = normalizeSetKey(rawSet);
+            const num = String(c.number || c.collectorNumber || "").trim();
+            if (!setKey && !num) continue;
+
+            const key = `${setKey}|${num}`;
+            const setName = c.setName || (setKey ? `Chapitre ${setKey}` : "Chapitre inconnu");
+            const rarityLabel = normalizeRarityLabel(c.rarity);
+            const rarityLower = String(c.rarity || "").toLowerCase();
+            const isAlt =
+              ["enchanted", "epic", "iconic", "promo", "special", "enchantée", "épique", "iconique"].some(r => rarityLower.includes(r)) ||
+              /^(P\d+|PD\d+|D23|CC\d+|Q\d+|C\d+)$/i.test(rawSet) ||
+              Number(num) > 204;
+
+            map.set(key, {
+              name: c.fullName || c.name || `Carte #${num}`,
+              setKey,
+              setName,
+              num,
+              rarity: rarityLabel,
+              isAlt,
+              img: extractImageUrl(c)
+            });
+          }
+
+          return {
+            map,
+            note: `Catalogue ${target.lang.toUpperCase()} chargé (${map.size} cartes)`
+          };
+        } catch (_) {}
+      }
+      return { map: new Map(), note: "Catalogue externe indisponible (affichage basé sur le CSV)" };
     }
 
     function buildWantedList(rows, catalog) {
@@ -263,12 +315,13 @@
         const num = String(r["card number"] ?? r.number ?? r.num ?? "").trim();
         const variant = String(r.variant ?? "").toLowerCase().trim();
         const count = parseInt(String(r.count ?? r.quantity ?? "0").replace(/[^\d-]/g, ""), 10) || 0;
-        const rarityCsv = String(r.rarity ?? "").toLowerCase().trim();
+        const rarityCsv = normalizeRarityLabel(r.rarity);
 
         if (!setKey && !num) continue;
 
         const meta = catalog.get(`${setKey}|${num}`);
-        const isAlt = Boolean(meta?.isAlt) || ["enchanted", "epic", "iconic", "promo", "special"].some(x => rarityCsv.includes(x));
+        const rarity = meta?.rarity || rarityCsv;
+        const isAlt = Boolean(meta?.isAlt) || ["Enchantée", "Épique", "Iconique", "Promo"].includes(rarity);
         const name = meta?.name || r.name || `Carte #${num}`;
         const setName = meta?.setName || (setKey ? `Chapitre ${setKey}` : "Chapitre inconnu");
         const img = meta?.img || "";
@@ -280,6 +333,7 @@
               setKey,
               setName,
               num,
+              rarity,
               isAlt,
               img,
               kind: isAlt ? "ALT" : "FOIL",
@@ -290,7 +344,6 @@
           continue;
         }
 
-        // Non-foil : objectif x5 si manquant entre 1 et 5
         const missingNormal = 5 - count;
         if (missingNormal >= 1 && missingNormal <= 5) {
           results.push({
@@ -298,6 +351,7 @@
             setKey,
             setName,
             num,
+            rarity,
             isAlt,
             img,
             kind: isAlt ? "ALT" : "NON_FOIL",
@@ -311,6 +365,7 @@
 
     function render(items) {
       const filterSet = document.getElementById("filterSet").value;
+      const filterRarity = document.getElementById("filterRarity").value;
       const filterType = document.getElementById("filterType").value;
       const filterQty = document.getElementById("filterQty").value;
       const search = document.getElementById("filterSearch").value.trim().toLowerCase();
@@ -318,30 +373,31 @@
 
       const filtered = items.filter(item => {
         if (filterSet && item.setName !== filterSet) return false;
+        if (filterRarity && item.rarity !== filterRarity) return false;
         if (filterType !== "ALL" && item.kind !== filterType) return false;
         if (filterQty && String(item.missingQty) !== filterQty) return false;
-        if (search && !`${item.name} ${item.num} ${item.setName}`.toLowerCase().includes(search)) return false;
+        if (search && !`${item.name} ${item.num} ${item.setName} ${item.rarity}`.toLowerCase().includes(search)) return false;
         return true;
       });
 
       filtered.sort((a, b) => {
-        if (sortBy === "qty_desc") return b.missingQty - a.missingQty || a.name.localeCompare(b.name);
-        if (sortBy === "name_asc") return a.name.localeCompare(b.name);
-        return (Number(a.setKey) - Number(b.setKey)) || a.setName.localeCompare(b.setName) || (Number(a.num) - Number(b.num));
+        if (sortBy === "qty_desc") return b.missingQty - a.missingQty || a.name.localeCompare(b.name, "fr");
+        if (sortBy === "name_asc") return a.name.localeCompare(b.name, "fr");
+        return (Number(a.setKey) - Number(b.setKey)) || a.setName.localeCompare(b.setName, "fr") || (Number(a.num) - Number(b.num));
       });
 
       const grid = document.getElementById("grid");
       grid.innerHTML = filtered.map(item => {
         const badgeClass = item.kind === "FOIL" ? "badge-foil" : (item.kind === "ALT" ? "badge-alt" : "badge-qty");
         const imgHtml = item.img
-          ? `<img src="${item.img}" alt="${item.name}" loading="lazy" />`
-          : `<div style="aspect-ratio:5/7;display:flex;align-items:center;justify-content:center;background:#222b3b;color:#9aa6b8;font-size:0.8rem;">Pas d'image</div>`;
+          ? `<img src="${item.img}" alt="${item.name}" loading="lazy" onerror="this.outerHTML='<div style=\\'aspect-ratio:5/7;display:flex;align-items:center;justify-content:center;background:#222b3b;color:#9aa6b8;font-size:0.8rem;padding:0.5rem;text-align:center;\\'>Image indisponible</div>'" />`
+          : `<div style="aspect-ratio:5/7;display:flex;align-items:center;justify-content:center;background:#222b3b;color:#9aa6b8;font-size:0.8rem;padding:0.5rem;text-align:center;">Image indisponible</div>`;
         return `
           <article class="card">
             ${imgHtml}
             <div class="card-body">
               <div class="card-title">${item.name}</div>
-              <div class="card-meta">${item.setName} • #${item.num}</div>
+              <div class="card-meta">${item.setName} • #${item.num} • ${item.rarity}</div>
               <div class="badges">
                 <span class="badge ${badgeClass}">${item.labelType}</span>
                 <span class="badge badge-qty">x${item.missingQty}</span>
@@ -368,7 +424,7 @@
 
         const setSelect = document.getElementById("filterSet");
         setSelect.innerHTML = '<option value="">Tous les chapitres</option>';
-        const sets = [...new Set(items.map(i => i.setName))].sort((a, b) => a.localeCompare(b));
+        const sets = [...new Set(items.map(i => i.setName))].sort((a, b) => a.localeCompare(b, "fr"));
         for (const s of sets) {
           const opt = document.createElement("option");
           opt.value = s;
@@ -376,15 +432,24 @@
           setSelect.appendChild(opt);
         }
 
-        ["filterSet", "filterType", "filterQty", "filterSearch", "sortBy"].forEach(id => {
+        const raritySelect = document.getElementById("filterRarity");
+        raritySelect.innerHTML = '<option value="">Toutes les raretés</option>';
+        const rarities = [...new Set(items.map(i => i.rarity))].sort((a, b) => a.localeCompare(b, "fr"));
+        for (const r of rarities) {
+          const opt = document.createElement("option");
+          opt.value = r;
+          opt.textContent = r;
+          raritySelect.appendChild(opt);
+        }
+
+        ["filterSet", "filterRarity", "filterType", "filterQty", "filterSearch", "sortBy"].forEach(id => {
           const el = document.getElementById(id);
           el.oninput = () => render(items);
           el.onchange = () => render(items);
         });
 
         render(items);
-        statusEl.textContent =
-          `Source : ${csvResult.source} (${rows.length} lignes lues) • ${catalogResult.note} (${catalogResult.map.size} cartes en base).`;
+        statusEl.textContent = `Source : ${csvResult.source} (${rows.length} lignes lues) • ${catalogResult.note}.`;
       } catch (err) {
         document.getElementById("stats").textContent = "Erreur de chargement";
         statusEl.textContent = err.message || "Erreur inconnue lors du chargement.";
