@@ -11,7 +11,6 @@
       --surface-2: #222b3b;
       --text: #f3f6fa;
       --muted: #9aa6b8;
-      --accent: #4ea8de;
       --missing: #ef4444;
       --foil: #f59e0b;
       --border: #2c374b;
@@ -30,6 +29,29 @@
       background: #121720;
     }
     .container { max-width: 1280px; margin: 0 auto; padding: 0 0.5rem; }
+    .hero-banner {
+      margin-bottom: 1rem;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      min-height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .hero-banner img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      display: block;
+    }
+    .hero-placeholder {
+      padding: 1rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
     h1 { margin: 0 0 0.35rem; font-size: 1.4rem; }
     .subtitle { color: var(--muted); font-size: 0.9rem; margin: 0; }
     .controls {
@@ -60,7 +82,7 @@
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
       gap: 1rem;
       padding: 1rem;
     }
@@ -72,7 +94,7 @@
       display: flex;
       flex-direction: column;
     }
-    .card img {
+    .card img.artwork {
       width: 100%;
       aspect-ratio: 5 / 7;
       object-fit: cover;
@@ -94,33 +116,59 @@
     }
     .card-body { padding: 0.65rem; display: flex; flex-direction: column; gap: 0.4rem; flex: 1; }
     .card-title { font-weight: 600; font-size: 0.9rem; }
-    .card-meta { font-size: 0.75rem; color: var(--muted); }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .rarity-icon {
+      width: 16px;
+      height: 16px;
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
     .badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: auto; padding-top: 0.35rem; }
     .badge {
       font-size: 0.72rem;
       font-weight: 700;
-      padding: 0.22rem 0.45rem;
+      padding: 0.22rem 0.48rem;
       border-radius: 5px;
-      background: var(--surface-2);
       display: inline-block;
     }
-    .badge-nonfoil { background: rgba(78, 168, 222, 0.22); color: #8ad0fa; }
-    .badge-foil { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
-    .badge-count { background: rgba(148, 163, 184, 0.24); color: #e2e8f0; }
+    .badge-foil-label { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
     .badge-missing { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
     .status {
-      padding: 1.5rem 1rem;
+      padding: 1rem 1rem 0.5rem;
       text-align: center;
       color: var(--muted);
+      font-size: 0.82rem;
       white-space: pre-line;
     }
+    footer.credit {
+      padding: 1rem;
+      margin-top: 1rem;
+      border-top: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: #121720;
+    }
+    footer.credit a { color: #8ad0fa; text-decoration: none; }
+    footer.credit a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <header>
     <div class="container">
+      <div class="hero-banner" id="heroIllustration">
+        <div class="hero-placeholder">Emplacement réservé pour l'image d'illustration en haut de page</div>
+      </div>
       <h1>LORCANA-Nicopara — Cartes Recherchées</h1>
-      <p class="subtitle">Cartes manquantes cotées en normal ou foil</p>
+      <p class="subtitle">Cartes manquantes identifiées en normal ou foil (hors Wishlist)</p>
     </div>
   </header>
 
@@ -132,14 +180,24 @@
       </label>
       <label>
         Rareté
-        <select id="filterRarity"><option value="">Toutes les raretés</option></select>
+        <select id="filterRarity">
+          <option value="">Toutes les raretés</option>
+          <option value="Commune">Commune</option>
+          <option value="Peu commune">Peu commune</option>
+          <option value="Rare">Rare</option>
+          <option value="Super rare">Super rare</option>
+          <option value="Légendaire">Légendaire</option>
+          <option value="Épique">Épique</option>
+          <option value="Iconique">Iconique</option>
+          <option value="Autre">Autre</option>
+        </select>
       </label>
       <label>
         Variante
         <select id="filterType">
           <option value="ALL">Toutes</option>
-          <option value="NON_FOIL">Non-Foil (normal)</option>
-          <option value="FOIL">Foil (foil)</option>
+          <option value="NON_FOIL">Non-Foil</option>
+          <option value="FOIL">Foil</option>
         </select>
       </label>
       <label>
@@ -172,17 +230,29 @@
   <main class="grid" id="grid"></main>
   <div class="status" id="status"></div>
 
-  <script>
-    const CSV_CANDIDATES = [
-      "./collection.csv",
-      "./export.csv",
-      "./lorcana.csv"
-    ];
+  <footer class="credit">
+    Conversion & préparation des données aidées avec l'application
+    <a href="https://vladimir-aubrecht.github.io/LorcanaExporter/" target="_blank" rel="noopener noreferrer">LorcanaExporter</a>
+    de <strong>Vladimir Aubrecht</strong> (export vers Dreamborn).
+  </footer>
 
+  <script>
+    /*
+     * Source d'export / conversion :
+     * LorcanaExporter par Vladimir Aubrecht — https://vladimir-aubrecht.github.io/LorcanaExporter/
+     */
+    const HERO_IMAGE_URL = ""; // Optionnel : renseignez ici l'URL ou chemin d'une image d'illustration
+    const DATA_CANDIDATES = ["./collection.json", "./collection.csv"];
     const REMOTE_SOURCES = [
       { id: "LorcanaJSON FR", url: "https://lorcanajson.org/files/current/fr/allCards.json", lang: "fr" },
       { id: "LorcanaJSON EN", url: "https://lorcanajson.org/files/current/en/allCards.json", lang: "en" }
     ];
+
+    function initHeroIllustration() {
+      if (!HERO_IMAGE_URL) return;
+      const box = document.getElementById("heroIllustration");
+      box.innerHTML = `<img src="${encodeURI(HERO_IMAGE_URL)}" alt="Illustration LORCANA-Nicopara" onerror="this.parentElement.innerHTML='<div class=\\'hero-placeholder\\'>Illustration indisponible</div>'" />`;
+    }
 
     function normalizeSetKey(val) {
       const s = String(val || "").trim().toUpperCase();
@@ -196,7 +266,61 @@
       return `Chapitre ${setKey}`;
     }
 
-    function parseCSV(text) {
+    function mapRarityCategory(rawRarity) {
+      const r = String(rawRarity || "").trim().toLowerCase();
+      if (r === "common" || r === "commune") return "Commune";
+      if (r === "uncommon" || r === "peu commune") return "Peu commune";
+      if (r === "rare") return "Rare";
+      if (r === "super rare" || r === "superrare") return "Super rare";
+      if (r === "legendary" || r === "légendaire" || r === "legendaire") return "Légendaire";
+      if (r === "epic" || r === "épique" || r === "epique") return "Épique";
+      if (r === "iconic" || r === "iconique") return "Iconique";
+      return "Autre";
+    }
+
+    function getRarityIconDataUri(rarityCategory) {
+      let color = "#38bdf8";
+      let shape = `<rect x="4" y="4" width="16" height="16" rx="3" fill="${color}" stroke="#0f131a" stroke-width="1.5"/>`;
+
+      if (rarityCategory === "Commune") {
+        color = "#94a3b8";
+        shape = `<circle cx="12" cy="12" r="7" fill="${color}" stroke="#0f131a" stroke-width="1.5"/>`;
+      } else if (rarityCategory === "Peu commune") {
+        color = "#4ade80";
+        shape = `<polygon points="12,4 20,12 12,20 4,12" fill="${color}" stroke="#0f131a" stroke-width="1.5"/>`;
+      } else if (rarityCategory === "Rare") {
+        color = "#60a5fa";
+        shape = `<polygon points="12,3 21,9 17,20 7,20 3,9" fill="${color}" stroke="#0f131a" stroke-width="1.5"/>`;
+      } else if (rarityCategory === "Super rare") {
+        color = "#c084fc";
+        shape = `<polygon points="12,2.5 14.9,8.5 21.5,9.3 16.7,13.9 17.9,20.5 12,17.3 6.1,20.5 7.3,13.9 2.5,9.3 9.1,8.5" fill="${color}" stroke="#0f131a" stroke-width="1.2"/>`;
+      } else if (rarityCategory === "Légendaire") {
+        color = "#f59e0b";
+        shape = `<polygon points="12,2 15.2,8.4 22,9.4 17,14.3 18.2,21.2 12,17.9 5.8,21.2 7,14.3 2,9.4 8.8,8.4" fill="${color}" stroke="#fef3c7" stroke-width="1.2"/>`;
+      } else if (rarityCategory === "Épique" || rarityCategory === "Iconique") {
+        color = "#f472b6";
+        shape = `<polygon points="12,2 15.2,8.4 22,9.4 17,14.3 18.2,21.2 12,17.9 5.8,21.2 7,14.3 2,9.4 8.8,8.4" fill="${color}" stroke="#fbcfe8" stroke-width="1.4"/>`;
+      }
+
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${shape}</svg>`;
+      return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+    }
+
+    async function loadCollectionFile() {
+      const errors = [];
+      for (const url of DATA_CANDIDATES) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (res.ok) return { text: await res.text(), source: url };
+          errors.push(`${url} (HTTP ${res.status})`);
+        } catch (e) {
+          errors.push(`${url} (${e.message || "erreur réseau"})`);
+        }
+      }
+      throw new Error("Fichier de collection introuvable :\n" + errors.join(" • "));
+    }
+
+    function parseCSVRows(text) {
       const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (lines.length < 2) return [];
       const sep = lines[0].includes(";") ? ";" : ",";
@@ -227,20 +351,6 @@
       });
     }
 
-    async function findCollectionCSV() {
-      const errors = [];
-      for (const url of CSV_CANDIDATES) {
-        try {
-          const res = await fetch(url, { cache: "no-store" });
-          if (res.ok) return { text: await res.text(), source: url };
-          errors.push(`${url} (HTTP ${res.status})`);
-        } catch (e) {
-          errors.push(`${url} (${e.message || "erreur réseau"})`);
-        }
-      }
-      throw new Error("Fichier CSV introuvable :\n" + errors.join(" • "));
-    }
-
     function extractImageUrl(cardObj) {
       if (!cardObj || typeof cardObj !== "object") return "";
       if (typeof cardObj.image === "string" && cardObj.image.startsWith("http")) return cardObj.image;
@@ -269,109 +379,151 @@
       return [];
     }
 
-    function buildCatalogMapFromRaw(raw) {
+    function buildCatalogMaps(raw) {
       const list = extractCardsList(raw);
-      const map = new Map();
+      const bySetNum = new Map();
+      const byNumericId = new Map();
+
       for (const c of list) {
         const rawSet = String(c.setCode || c.setNumber || c.set || "").trim();
         const setKey = normalizeSetKey(rawSet);
         const num = String(c.number || c.collectorNumber || "").trim();
         if (!setKey && !num) continue;
 
-        const key = `${setKey}|${num}`;
-        const rarityRaw = String(c.rarity || "").trim();
-
-        map.set(key, {
+        const rarityCategory = mapRarityCategory(c.rarity);
+        const meta = {
           name: c.fullName || c.name || `Carte #${num}`,
           setKey,
           chapterLabel: formatChapterLabel(setKey),
           num,
-          rarity: rarityRaw || "Inconnue",
+          rarityCategory,
           img: extractImageUrl(c)
-        });
-      }
-      return map;
-    }
+        };
 
-    async function fetchRemoteCatalogs() {
-      const catalogsByLang = { fr: new Map(), en: new Map() };
-      const logs = [];
+        bySetNum.set(`${setKey}|${num}`, meta);
 
-      for (const src of REMOTE_SOURCES) {
-        try {
-          const res = await fetch(src.url, { cache: "no-store" });
-          if (!res.ok) {
-            logs.push(`${src.id} : HTTP ${res.status}`);
-            continue;
-          }
-          const map = buildCatalogMapFromRaw(await res.json());
-          if (map.size > 0) {
-            catalogsByLang[src.lang] = map;
-            logs.push(`${src.id} : ${map.size} cartes`);
-          } else {
-            logs.push(`${src.id} : 0 carte extraite`);
-          }
-        } catch (e) {
-          logs.push(`${src.id} : ${e.message || "Failed to fetch"}`);
+        // Index numérique si présent dans l'objet catalogue
+        const numericId = c.id ?? c.cardId ?? null;
+        if (numericId !== null && numericId !== undefined) {
+          byNumericId.set(String(numericId), meta);
         }
       }
 
-      return { frMap: catalogsByLang.fr, enMap: catalogsByLang.en, summary: logs.join(" • ") };
+      return { bySetNum, byNumericId, count: list.length };
     }
 
-    function buildWantedList(rows, frMap, enMap) {
+    async function fetchRemoteCatalogs() {
+      const results = await Promise.allSettled(
+        REMOTE_SOURCES.map(async (src) => {
+          const res = await fetch(src.url, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return { src, maps: buildCatalogMaps(await res.json()) };
+        })
+      );
+
+      const catalogs = { fr: null, en: null };
+      const logs = [];
+
+      results.forEach((r, idx) => {
+        const src = REMOTE_SOURCES[idx];
+        if (r.status === "fulfilled") {
+          catalogs[src.lang] = r.value.maps;
+          logs.push(`${src.id} : ${r.value.maps.count} cartes`);
+        } else {
+          logs.push(`${src.id} : ${r.reason?.message || "Failed to fetch"}`);
+        }
+      });
+
+      return { ...catalogs, summary: logs.join(" • ") };
+    }
+
+    function resolveMeta(setKey, num, numericId, frMaps, enMaps) {
+      const key = `${setKey}|${num}`;
+      const idStr = numericId !== undefined && numericId !== null ? String(numericId) : "";
+
+      const frMeta = frMaps?.bySetNum.get(key) || (idStr ? frMaps?.byNumericId.get(idStr) : null);
+      const enMeta = enMaps?.bySetNum.get(key) || (idStr ? enMaps?.byNumericId.get(idStr) : null);
+
+      return { frMeta, enMeta };
+    }
+
+    function buildItemsFromData(sourceInfo, frMaps, enMaps) {
       const results = [];
+
+      if (sourceInfo.source.endsWith(".json")) {
+        const parsedJson = JSON.parse(sourceInfo.text);
+        const ownedList = Array.isArray(parsedJson?.OwnedCardQuantitiesV2) ? parsedJson.OwnedCardQuantitiesV2 : [];
+
+        for (const entry of ownedList) {
+          const qty = parseInt(String(entry?.Quantity ?? "0"), 10) || 0;
+          if (qty < 1) continue;
+
+          const typeStr = String(entry?.Type ?? "").toLowerCase().trim();
+          const isFoil = typeStr.includes("foil");
+          const idVal = entry?.Id;
+
+          const { frMeta, enMeta } = resolveMeta("", "", idVal, frMaps, enMaps);
+          const chosen = frMeta || enMeta;
+          const setKey = chosen?.setKey || "";
+          const num = chosen?.num || String(idVal ?? "");
+          const name = frMeta?.name || enMeta?.name || `Carte #${num}`;
+          const rarityCategory = chosen?.rarityCategory || "Autre";
+          const img = frMeta?.img || enMeta?.img || "";
+
+          results.push({
+            name,
+            setKey,
+            chapterLabel: formatChapterLabel(setKey),
+            num,
+            rarityCategory,
+            rarityIcon: getRarityIconDataUri(rarityCategory),
+            img,
+            kind: isFoil ? "FOIL" : "NON_FOIL",
+            missingQty: qty
+          });
+        }
+        return { items: results, rawCount: ownedList.length };
+      }
+
+      const rows = parseCSVRows(sourceInfo.text);
       for (const r of rows) {
         const rawSet = r["set number"] ?? r.set ?? r["set code"] ?? r.chapter ?? "";
         const setKey = normalizeSetKey(rawSet);
         const num = String(r["card number"] ?? r.number ?? r.num ?? "").trim();
         const variant = String(r.variant ?? "").toLowerCase().trim();
-        const rawCountStr = String(r.count ?? r.quantity ?? "").trim();
-        const parsedCount = parseInt(rawCountStr.replace(/[^\d-]/g, ""), 10);
-        const count = Number.isNaN(parsedCount) ? 0 : parsedCount;
-        const rarityCsv = String(r.rarity ?? "").trim();
+        const qty = parseInt(String(r.count ?? r.quantity ?? "0").replace(/[^\d-]/g, ""), 10) || 0;
+        if ((!setKey && !num) || qty < 1) continue;
 
-        if (!setKey && !num) continue;
-        if (count < 1) continue;
-
-        const key = `${setKey}|${num}`;
-        const frMeta = frMap.get(key);
-        const enMeta = enMap.get(key);
-
-        const chapterLabel = formatChapterLabel(setKey);
+        const { frMeta, enMeta } = resolveMeta(setKey, num, null, frMaps, enMaps);
+        const rarityCategory = frMeta?.rarityCategory || enMeta?.rarityCategory || mapRarityCategory(r.rarity);
         const name = frMeta?.name || r.name || enMeta?.name || `Carte #${num}`;
-        const rarity = frMeta?.rarity || (rarityCsv ? rarityCsv : enMeta?.rarity) || "Inconnue";
         const img = frMeta?.img || enMeta?.img || "";
+        const isFoil = variant.includes("foil");
 
-        const isFoil = variant === "foil" || variant.includes("foil");
         results.push({
           name,
           setKey,
-          chapterLabel,
+          chapterLabel: formatChapterLabel(setKey),
           num,
-          rarity,
+          rarityCategory,
+          rarityIcon: getRarityIconDataUri(rarityCategory),
           img,
           kind: isFoil ? "FOIL" : "NON_FOIL",
-          countValue: count,
-          missingQty: count,
-          missingBadgeText: `Manquant x${count}`
+          missingQty: qty
         });
       }
-      return results;
+      return { items: results, rawCount: rows.length };
     }
 
     function renderCardBadges(item) {
       if (item.kind === "FOIL") {
         return `
-          <span class="badge badge-foil">Foil</span>
-          <span class="badge badge-count">x${item.countValue}</span>
-          <span class="badge badge-missing">${item.missingBadgeText}</span>
+          <span class="badge badge-foil-label">Foil manquante</span>
+          <span class="badge badge-missing">Manquant x ${item.missingQty}</span>
         `;
       }
       return `
-        <span class="badge badge-nonfoil">Non-Foil</span>
-        <span class="badge badge-count">x${item.countValue}</span>
-        <span class="badge badge-missing">${item.missingBadgeText}</span>
+        <span class="badge badge-missing">Manquant x ${item.missingQty}</span>
       `;
     }
 
@@ -385,13 +537,13 @@
 
       const filtered = items.filter(item => {
         if (filterSet && item.setKey !== filterSet) return false;
-        if (filterRarity && item.rarity !== filterRarity) return false;
+        if (filterRarity && item.rarityCategory !== filterRarity) return false;
         if (filterType !== "ALL" && item.kind !== filterType) return false;
         if (filterQty) {
           if (filterQty === "5" && item.missingQty < 5) return false;
           if (filterQty !== "5" && String(item.missingQty) !== filterQty) return false;
         }
-        if (search && !`${item.name} ${item.num} ${item.chapterLabel} ${item.rarity}`.toLowerCase().includes(search)) return false;
+        if (search && !`${item.name} ${item.num} ${item.chapterLabel} ${item.rarityCategory}`.toLowerCase().includes(search)) return false;
         return true;
       });
 
@@ -402,24 +554,34 @@
       });
 
       const grid = document.getElementById("grid");
-      grid.innerHTML = filtered.map(item => {
+      const fragment = document.createDocumentFragment();
+
+      for (const item of filtered) {
+        const article = document.createElement("article");
+        article.className = "card";
+
         const safeImg = item.img ? encodeURI(item.img) : "";
         const imgHtml = safeImg
-          ? `<img src="${safeImg}" alt="${item.name}" loading="lazy" onerror="this.outerHTML='<div class=\\'img-fallback\\'><span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small></div>'" />`
+          ? `<img class="artwork" src="${safeImg}" alt="${item.name}" loading="lazy" onerror="this.outerHTML='<div class=\\'img-fallback\\'><span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small></div>'" />`
           : `<div class="img-fallback"><span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small></div>`;
-        return `
-          <article class="card">
-            ${imgHtml}
-            <div class="card-body">
-              <div class="card-title">${item.name}</div>
-              <div class="card-meta">${item.chapterLabel} • #${item.num} • ${item.rarity}</div>
-              <div class="badges">
-                ${renderCardBadges(item)}
-              </div>
+
+        article.innerHTML = `
+          ${imgHtml}
+          <div class="card-body">
+            <div class="card-title">${item.name}</div>
+            <div class="card-meta">
+              <span>${item.chapterLabel} • #${item.num}</span>
+              <img class="rarity-icon" src="${item.rarityIcon}" alt="${item.rarityCategory}" title="${item.rarityCategory}" />
             </div>
-          </article>
+            <div class="badges">
+              ${renderCardBadges(item)}
+            </div>
+          </div>
         `;
-      }).join("");
+        fragment.appendChild(article);
+      }
+
+      grid.replaceChildren(fragment);
 
       const totalMissingCards = filtered.reduce((acc, cur) => acc + cur.missingQty, 0);
       document.getElementById("stats").innerHTML = `
@@ -429,32 +591,25 @@
     }
 
     async function init() {
+      initHeroIllustration();
       const statusEl = document.getElementById("status");
       try {
-        const csvResult = await findCollectionCSV();
-        const remote = await fetchRemoteCatalogs();
-        const rows = parseCSV(csvResult.text);
-        const items = buildWantedList(rows, remote.frMap, remote.enMap);
+        const [sourceInfo, remote] = await Promise.all([
+          loadCollectionFile(),
+          fetchRemoteCatalogs()
+        ]);
+
+        const { items, rawCount } = buildItemsFromData(sourceInfo, remote.fr, remote.en);
 
         const setSelect = document.getElementById("filterSet");
         setSelect.innerHTML = '<option value="">Tous les chapitres</option>';
-        const uniqueSets = [...new Map(items.map(i => [i.setKey, i.chapterLabel])).entries()]
+        const uniqueSets = [...new Map(items.filter(i => i.setKey).map(i => [i.setKey, i.chapterLabel])).entries()]
           .sort((a, b) => (Number(a[0]) - Number(b[0])) || a[1].localeCompare(b[1], "fr"));
         for (const [key, label] of uniqueSets) {
           const opt = document.createElement("option");
           opt.value = key;
           opt.textContent = label;
           setSelect.appendChild(opt);
-        }
-
-        const raritySelect = document.getElementById("filterRarity");
-        raritySelect.innerHTML = '<option value="">Toutes les raretés</option>';
-        const rarities = [...new Set(items.map(i => i.rarity))].sort((a, b) => a.localeCompare(b, "fr"));
-        for (const r of rarities) {
-          const opt = document.createElement("option");
-          opt.value = r;
-          opt.textContent = r;
-          raritySelect.appendChild(opt);
         }
 
         ["filterSet", "filterRarity", "filterType", "filterQty", "filterSearch", "sortBy"].forEach(id => {
@@ -464,7 +619,7 @@
         });
 
         render(items);
-        statusEl.textContent = `Source : ${csvResult.source} (${rows.length} lignes lues)\n${remote.summary}`;
+        statusEl.textContent = `Source : ${sourceInfo.source} (${rawCount} entrées lues, Wishlist ignorée)\n${remote.summary}`;
       } catch (err) {
         document.getElementById("stats").textContent = "Erreur de chargement";
         statusEl.textContent = err.message || "Erreur inconnue lors du chargement.";
