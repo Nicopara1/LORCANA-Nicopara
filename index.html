@@ -13,7 +13,7 @@
       --muted: #9aa6b8;
       --accent: #4ea8de;
       --missing: #ef4444;
-      --wishfoil: #f59e0b;
+      --foil: #f59e0b;
       --border: #2c374b;
     }
     * { box-sizing: border-box; }
@@ -105,9 +105,9 @@
       display: inline-block;
     }
     .badge-nonfoil { background: rgba(78, 168, 222, 0.22); color: #8ad0fa; }
+    .badge-foil { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
     .badge-count { background: rgba(148, 163, 184, 0.24); color: #e2e8f0; }
     .badge-missing { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
-    .badge-wish { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
     .status {
       padding: 1.5rem 1rem;
       text-align: center;
@@ -120,7 +120,7 @@
   <header>
     <div class="container">
       <h1>LORCANA-Nicopara — Cartes Recherchées</h1>
-      <p class="subtitle">Cartes non-foil manquantes • Seuils foil attendus (liste de souhaits)</p>
+      <p class="subtitle">Cartes manquantes cotées en normal ou foil</p>
     </div>
   </header>
 
@@ -135,11 +135,11 @@
         <select id="filterRarity"><option value="">Toutes les raretés</option></select>
       </label>
       <label>
-        Catégorie
+        Variante
         <select id="filterType">
-          <option value="ALL">Tout</option>
-          <option value="NON_FOIL">Non-Foil</option>
-          <option value="WISH_FOIL">Liste de souhaits (Seuil Foil)</option>
+          <option value="ALL">Toutes</option>
+          <option value="NON_FOIL">Non-Foil (normal)</option>
+          <option value="FOIL">Foil (foil)</option>
         </select>
       </label>
       <label>
@@ -196,85 +196,35 @@
       return `Chapitre ${setKey}`;
     }
 
-    function splitRow(row, sep) {
-      const out = [];
-      let cur = "", inQuotes = false;
-      for (let i = 0; i < row.length; i++) {
-        const ch = row[i];
-        if (ch === '"') {
-          if (inQuotes && row[i + 1] === '"') { cur += '"'; i++; }
-          else inQuotes = !inQuotes;
-        } else if (ch === sep && !inQuotes) {
-          out.push(cur.trim());
-          cur = "";
-        } else {
-          cur += ch;
-        }
-      }
-      out.push(cur.trim());
-      return out;
-    }
-
-    function parseCSVData(text) {
+    function parseCSV(text) {
       const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      if (lines.length === 0) return { rows: [], wishlistKeys: new Set() };
-      const sep = (lines.find(l => l.includes(",") || l.includes(";")) || ",").includes(";") ? ";" : ",";
-
-      let section = "DEFAULT";
-      let headers = [];
-      const rows = [];
-      const wishlistKeys = new Set();
-
-      for (const line of lines) {
-        const lower = line.toLowerCase();
-        if (lower.includes("wishlist") || lower.includes("liste de souhaits") || lower.includes("souhaits")) {
-          section = "WISHLIST";
-          headers = [];
-          continue;
+      if (lines.length < 2) return [];
+      const sep = lines[0].includes(";") ? ";" : ",";
+      const splitRow = (row) => {
+        const out = [];
+        let cur = "", inQuotes = false;
+        for (let i = 0; i < row.length; i++) {
+          const ch = row[i];
+          if (ch === '"') {
+            if (inQuotes && row[i + 1] === '"') { cur += '"'; i++; }
+            else inQuotes = !inQuotes;
+          } else if (ch === sep && !inQuotes) {
+            out.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
         }
-        if (lower.startsWith("own cards") || lower.includes("own cards,quantities")) {
-          section = "DEFAULT";
-          headers = [];
-          continue;
-        }
-
-        const cols = splitRow(line, sep);
-        const joined = cols.join("|").toLowerCase();
-        const isHeaderRow =
-          (joined.includes("set number") || joined.includes("card number")) &&
-          (joined.includes("count") || joined.includes("variant") || joined.includes("name"));
-
-        if (isHeaderRow) {
-          headers = cols.map(h => h.toLowerCase().trim());
-          continue;
-        }
-
-        if (headers.length === 0) {
-          headers = ["set number", "card number", "variant", "count", "name", "color", "rarity"];
-        }
-
+        out.push(cur.trim());
+        return out;
+      };
+      const headers = splitRow(lines[0]).map(h => h.toLowerCase().trim());
+      return lines.slice(1).map(line => {
+        const cols = splitRow(line);
         const obj = {};
-        headers.forEach((h, idx) => { obj[h] = cols[idx] ?? ""; });
-        obj._section = section;
-
-        const rawSet = obj["set number"] ?? obj.set ?? obj["set code"] ?? obj.chapter ?? "";
-        const setKey = normalizeSetKey(rawSet);
-        const num = String(obj["card number"] ?? obj.number ?? obj.num ?? "").trim();
-        const wishFlag = String(obj.wishlist ?? obj["liste de souhaits"] ?? obj.wish ?? "").toLowerCase().trim();
-        const isWish =
-          section === "WISHLIST" ||
-          ["1", "true", "yes", "oui", "x", "wishlist"].includes(wishFlag) ||
-          joined.includes("wishlist") ||
-          joined.includes("liste de souhaits");
-
-        if (isWish && (setKey || num)) {
-          wishlistKeys.add(`${setKey}|${num}`);
-        }
-
-        rows.push(obj);
-      }
-
-      return { rows, wishlistKeys };
+        headers.forEach((h, idx) => obj[h] = cols[idx] ?? "");
+        return obj;
+      });
     }
 
     async function findCollectionCSV() {
@@ -369,20 +319,20 @@
       return { frMap: catalogsByLang.fr, enMap: catalogsByLang.en, summary: logs.join(" • ") };
     }
 
-    function buildWantedList(parsed, frMap, enMap) {
+    function buildWantedList(rows, frMap, enMap) {
       const results = [];
-      const addedWish = new Set();
-
-      for (const r of parsed.rows) {
+      for (const r of rows) {
         const rawSet = r["set number"] ?? r.set ?? r["set code"] ?? r.chapter ?? "";
         const setKey = normalizeSetKey(rawSet);
         const num = String(r["card number"] ?? r.number ?? r.num ?? "").trim();
+        const variant = String(r.variant ?? "").toLowerCase().trim();
         const rawCountStr = String(r.count ?? r.quantity ?? "").trim();
         const parsedCount = parseInt(rawCountStr.replace(/[^\d-]/g, ""), 10);
         const count = Number.isNaN(parsedCount) ? 0 : parsedCount;
         const rarityCsv = String(r.rarity ?? "").trim();
 
         if (!setKey && !num) continue;
+        if (count < 1) continue;
 
         const key = `${setKey}|${num}`;
         const frMeta = frMap.get(key);
@@ -393,54 +343,34 @@
         const rarity = frMeta?.rarity || (rarityCsv ? rarityCsv : enMeta?.rarity) || "Inconnue";
         const img = frMeta?.img || enMeta?.img || "";
 
-        // 1. Carte non-foil manquante : tout count >= 1 (quelle que soit la variante foil/brillant/non-foil)
-        if (count >= 1) {
-          results.push({
-            name,
-            setKey,
-            chapterLabel,
-            num,
-            rarity,
-            img,
-            kind: "NON_FOIL",
-            countValue: count,
-            missingQty: count,
-            missingBadgeText: `Manquant x${count}`
-          });
-        }
-
-        // 2. Seuil foil attendu : uniquement si issue de la liste de souhaits
-        if (parsed.wishlistKeys.has(key) && !addedWish.has(key)) {
-          addedWish.add(key);
-          const wishQty = count >= 1 ? count : 1;
-          results.push({
-            name,
-            setKey,
-            chapterLabel,
-            num,
-            rarity,
-            img,
-            kind: "WISH_FOIL",
-            countValue: wishQty,
-            missingQty: wishQty,
-            missingBadgeText: `Seuil foil x${wishQty}`
-          });
-        }
+        const isFoil = variant === "foil" || variant.includes("foil");
+        results.push({
+          name,
+          setKey,
+          chapterLabel,
+          num,
+          rarity,
+          img,
+          kind: isFoil ? "FOIL" : "NON_FOIL",
+          countValue: count,
+          missingQty: count,
+          missingBadgeText: `Manquant x${count}`
+        });
       }
-
       return results;
     }
 
     function renderCardBadges(item) {
-      if (item.kind === "NON_FOIL") {
+      if (item.kind === "FOIL") {
         return `
-          <span class="badge badge-nonfoil">Non-Foil</span>
+          <span class="badge badge-foil">Foil</span>
           <span class="badge badge-count">x${item.countValue}</span>
           <span class="badge badge-missing">${item.missingBadgeText}</span>
         `;
       }
       return `
-        <span class="badge badge-wish">Liste de souhaits</span>
+        <span class="badge badge-nonfoil">Non-Foil</span>
+        <span class="badge badge-count">x${item.countValue}</span>
         <span class="badge badge-missing">${item.missingBadgeText}</span>
       `;
     }
@@ -503,8 +433,8 @@
       try {
         const csvResult = await findCollectionCSV();
         const remote = await fetchRemoteCatalogs();
-        const parsed = parseCSVData(csvResult.text);
-        const items = buildWantedList(parsed, remote.frMap, remote.enMap);
+        const rows = parseCSV(csvResult.text);
+        const items = buildWantedList(rows, remote.frMap, remote.enMap);
 
         const setSelect = document.getElementById("filterSet");
         setSelect.innerHTML = '<option value="">Tous les chapitres</option>';
@@ -534,7 +464,7 @@
         });
 
         render(items);
-        statusEl.textContent = `Source : ${csvResult.source} (${parsed.rows.length} lignes lues)\n${remote.summary}`;
+        statusEl.textContent = `Source : ${csvResult.source} (${rows.length} lignes lues)\n${remote.summary}`;
       } catch (err) {
         document.getElementById("stats").textContent = "Erreur de chargement";
         statusEl.textContent = err.message || "Erreur inconnue lors du chargement.";
