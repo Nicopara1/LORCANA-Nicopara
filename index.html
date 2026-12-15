@@ -241,7 +241,18 @@
      * Source d'export / conversion :
      * LorcanaExporter par Vladimir Aubrecht — https://vladimir-aubrecht.github.io/LorcanaExporter/
      */
-    const HERO_IMAGE_URL = ""; // Optionnel : renseignez ici l'URL ou chemin d'une image d'illustration
+    const HERO_IMAGE_URL = "";
+    const RARITY_ICON_URLS = {
+      "Commune": "",
+      "Peu commune": "",
+      "Rare": "",
+      "Super rare": "",
+      "Légendaire": "",
+      "Épique": "",
+      "Iconique": "",
+      "Autre": ""
+    };
+
     const DATA_CANDIDATES = ["./collection.json", "./collection.csv"];
     const REMOTE_SOURCES = [
       { id: "LorcanaJSON FR", url: "https://lorcanajson.org/files/current/fr/allCards.json", lang: "fr" },
@@ -278,28 +289,28 @@
       return "Autre";
     }
 
-    function getRarityIconDataUri(rarityCategory) {
-      let color = "#38bdf8";
-      let shape = `<rect x="4" y="4" width="16" height="16" rx="3" fill="${color}" stroke="#0f131a" stroke-width="1.5"/>`;
+    function getRarityIconUri(rarityCategory) {
+      if (RARITY_ICON_URLS[rarityCategory]) {
+        return encodeURI(RARITY_ICON_URLS[rarityCategory]);
+      }
 
-      if (rarityCategory === "Commune") {
-        color = "#94a3b8";
-        shape = `<circle cx="12" cy="12" r="7" fill="${color}" stroke="#0f131a" stroke-width="1.5"/>`;
-      } else if (rarityCategory === "Peu commune") {
-        color = "#4ade80";
-        shape = `<polygon points="12,4 20,12 12,20 4,12" fill="${color}" stroke="#0f131a" stroke-width="1.5"/>`;
+      let shape = `<circle cx="12" cy="12" r="7" fill="#f8fafc" stroke="#0f131a" stroke-width="1.5"/>`;
+      if (rarityCategory === "Peu commune") {
+        // Livre blanc
+        shape = `<path d="M5 5h6a2 2 0 0 1 2 2v12a1.5 1.5 0 0 0-1.5-1.5H5V5zm14 0h-6a2 2 0 0 0-2 2v12a1.5 1.5 0 0 1 1.5-1.5H19V5z" fill="#f8fafc" stroke="#0f131a" stroke-width="1.2"/>`;
       } else if (rarityCategory === "Rare") {
-        color = "#60a5fa";
-        shape = `<polygon points="12,3 21,9 17,20 7,20 3,9" fill="${color}" stroke="#0f131a" stroke-width="1.5"/>`;
+        // Triangle de bronze
+        shape = `<polygon points="12,4 21,19 3,19" fill="#cd7f32" stroke="#0f131a" stroke-width="1.4"/>`;
       } else if (rarityCategory === "Super rare") {
-        color = "#c084fc";
-        shape = `<polygon points="12,2.5 14.9,8.5 21.5,9.3 16.7,13.9 17.9,20.5 12,17.3 6.1,20.5 7.3,13.9 2.5,9.3 9.1,8.5" fill="${color}" stroke="#0f131a" stroke-width="1.2"/>`;
+        // Losange argent / doré
+        shape = `<polygon points="12,2.5 20.5,12 12,21.5 3.5,12" fill="#f59e0b" stroke="#e2e8f0" stroke-width="1.5"/>`;
       } else if (rarityCategory === "Légendaire") {
-        color = "#f59e0b";
-        shape = `<polygon points="12,2 15.2,8.4 22,9.4 17,14.3 18.2,21.2 12,17.9 5.8,21.2 7,14.3 2,9.4 8.8,8.4" fill="${color}" stroke="#fef3c7" stroke-width="1.2"/>`;
+        // Hexagone doré
+        shape = `<polygon points="12,2.5 20.2,7.2 20.2,16.8 12,21.5 3.8,16.8 3.8,7.2" fill="#eab308" stroke="#fef08a" stroke-width="1.4"/>`;
       } else if (rarityCategory === "Épique" || rarityCategory === "Iconique") {
-        color = "#f472b6";
-        shape = `<polygon points="12,2 15.2,8.4 22,9.4 17,14.3 18.2,21.2 12,17.9 5.8,21.2 7,14.3 2,9.4 8.8,8.4" fill="${color}" stroke="#fbcfe8" stroke-width="1.4"/>`;
+        shape = `<polygon points="12,2 15.2,8.4 22,9.4 17,14.3 18.2,21.2 12,17.9 5.8,21.2 7,14.3 2,9.4 8.8,8.4" fill="#f472b6" stroke="#fbcfe8" stroke-width="1.3"/>`;
+      } else if (rarityCategory === "Autre") {
+        shape = `<rect x="4" y="4" width="16" height="16" rx="3" fill="#c084fc" stroke="#0f131a" stroke-width="1.5"/>`;
       }
 
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${shape}</svg>`;
@@ -402,7 +413,6 @@
 
         bySetNum.set(`${setKey}|${num}`, meta);
 
-        // Index numérique si présent dans l'objet catalogue
         const numericId = c.id ?? c.cardId ?? null;
         if (numericId !== null && numericId !== undefined) {
           byNumericId.set(String(numericId), meta);
@@ -476,7 +486,7 @@
             chapterLabel: formatChapterLabel(setKey),
             num,
             rarityCategory,
-            rarityIcon: getRarityIconDataUri(rarityCategory),
+            rarityIcon: getRarityIconUri(rarityCategory),
             img,
             kind: isFoil ? "FOIL" : "NON_FOIL",
             missingQty: qty
@@ -506,7 +516,7 @@
           chapterLabel: formatChapterLabel(setKey),
           num,
           rarityCategory,
-          rarityIcon: getRarityIconDataUri(rarityCategory),
+          rarityIcon: getRarityIconUri(rarityCategory),
           img,
           kind: isFoil ? "FOIL" : "NON_FOIL",
           missingQty: qty
