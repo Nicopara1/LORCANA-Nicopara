@@ -234,17 +234,18 @@
   <footer class="credit">
     Conversion & préparation des données aidées avec l'application
     <a href="https://vladimir-aubrecht.github.io/LorcanaExporter/" target="_blank" rel="noopener noreferrer">LorcanaExporter</a>
-    de <strong>Vladimir Aubrecht</strong> (export vers Dreamborn).
+    de <strong>Vladimir Aubrecht</strong> (code open source sur
+    <a href="https://github.com/vladimir-aubrecht/LorcanaExporter" target="_blank" rel="noopener noreferrer">GitHub</a>).
   </footer>
 
   <script>
     /*
-     * Source d'export / conversion :
-     * LorcanaExporter par Vladimir Aubrecht — https://vladimir-aubrecht.github.io/LorcanaExporter/
+     * Inspiré de LorcanaExporter par Vladimir Aubrecht :
+     * https://vladimir-aubrecht.github.io/LorcanaExporter/
+     * https://github.com/vladimir-aubrecht/LorcanaExporter
      */
     const HERO_IMAGE_URL = "";
 
-    // Icônes PNG déposées à la racine du dépôt (même niveau que index.html et collection.*)
     const RARITY_ICON_URLS = {
       "Commune": "./commune.png",
       "Peu commune": "./peu_commune.png",
@@ -257,6 +258,7 @@
     };
 
     const DATA_CANDIDATES = ["./collection.csv", "./collection.json"];
+    const LOCAL_CATALOG_CANDIDATES = ["./catalog.json"];
     const REMOTE_SOURCES = [
       { id: "LorcanaJSON FR", url: "https://lorcanajson.org/files/current/fr/allCards.json", lang: "fr" },
       { id: "LorcanaJSON EN", url: "https://lorcanajson.org/files/current/en/allCards.json", lang: "en" }
@@ -310,6 +312,20 @@
       throw new Error("Fichier de collection introuvable :\n" + errors.join(" • "));
     }
 
+    async function loadLocalCatalogIfPresent() {
+      for (const url of LOCAL_CATALOG_CANDIDATES) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (res.ok) {
+            return { maps: buildCatalogMaps(await res.json()), source: url };
+          }
+        } catch (_) {
+          // Optionnel : ignoré si absent
+        }
+      }
+      return null;
+    }
+
     function parseCSVRows(text) {
       const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (lines.length < 2) return [];
@@ -341,9 +357,9 @@
       });
     }
 
-    function extractImageUrl(cardObj) {
-      if (!cardObj || typeof cardObj !== "object") return "";
-      const candidates = [
+    function extractImageCandidates(cardObj) {
+      if (!cardObj || typeof cardObj !== "object") return [];
+      const rawCandidates = [
         cardObj.image,
         cardObj.fullImage,
         cardObj.artCrop,
@@ -357,12 +373,7 @@
         cardObj.foilImages?.large,
         cardObj.foilImages?.medium
       ];
-      for (const u of candidates) {
-        if (typeof u === "string" && /^https?:\/\//i.test(u.trim())) {
-          return u.trim();
-        }
-      }
-      return "";
+      return rawCandidates.filter(u => typeof u === "string" && /^https?:\/\//i.test(u.trim())).map(u => u.trim());
     }
 
     function extractCardsList(raw) {
@@ -393,13 +404,14 @@
         if (!setKey && !num) continue;
 
         const rarityCategory = mapRarityCategory(c.rarity);
+        const imgs = extractImageCandidates(c);
         const meta = {
           name: c.fullName || c.name || `Carte #${num}`,
           setKey,
           chapterLabel: formatChapterLabel(setKey),
           num,
           rarityCategory,
-          img: extractImageUrl(c)
+          imgs
         };
 
         bySetNum.set(`${setKey}|${num}`, meta);
@@ -439,17 +451,25 @@
       return { ...catalogs, summary: logs.join(" • ") };
     }
 
-    function resolveMeta(setKey, num, numericId, frMaps, enMaps) {
+    function resolveMeta(setKey, num, numericId, frMaps, enMaps, localMaps) {
       const key = `${setKey}|${num}`;
       const idStr = numericId !== undefined && numericId !== null ? String(numericId).trim() : "";
 
       const frMeta = (setKey || num ? frMaps?.bySetNum.get(key) : null) || (idStr ? frMaps?.byNumericId.get(idStr) : null);
       const enMeta = (setKey || num ? enMaps?.bySetNum.get(key) : null) || (idStr ? enMaps?.byNumericId.get(idStr) : null);
+      const localMeta = (setKey || num ? localMaps?.bySetNum.get(key) : null) || (idStr ? localMaps?.byNumericId.get(idStr) : null);
 
-      return { frMeta, enMeta };
+      const imgs = [
+        ...(frMeta?.imgs || []),
+        ...(enMeta?.imgs || []),
+        ...(localMeta?.imgs || [])
+      ];
+      const uniqueImgs = [...new Set(imgs)];
+
+      return { frMeta, enMeta, localMeta, imgs: uniqueImgs };
     }
 
-    function buildItemsFromData(sourceInfo, frMaps, enMaps) {
+    function buildItemsFromData(sourceInfo, frMaps, enMaps, localMaps) {
       const results = [];
 
       if (sourceInfo.source.endsWith(".json")) {
@@ -464,13 +484,12 @@
           const isFoil = typeStr.includes("foil");
           const idVal = entry?.Id;
 
-          const { frMeta, enMeta } = resolveMeta("", "", idVal, frMaps, enMaps);
-          const chosen = frMeta || enMeta;
+          const { frMeta, enMeta, localMeta, imgs } = resolveMeta("", "", idVal, frMaps, enMaps, localMaps);
+          const chosen = frMeta || enMeta || localMeta;
           const setKey = chosen?.setKey || "";
           const num = chosen?.num || String(idVal ?? "");
-          const name = frMeta?.name || enMeta?.name || `Carte #${num}`;
+          const name = frMeta?.name || enMeta?.name || localMeta?.name || `Carte #${num}`;
           const rarityCategory = chosen?.rarityCategory || "Autre";
-          const img = frMeta?.img || enMeta?.img || "";
 
           results.push({
             name,
@@ -479,7 +498,7 @@
             num,
             rarityCategory,
             rarityIcon: getRarityIconUri(rarityCategory),
-            img,
+            imgs,
             kind: isFoil ? "FOIL" : "NON_FOIL",
             missingQty: qty
           });
@@ -496,10 +515,9 @@
         const qty = parseInt(String(r.count ?? r.quantity ?? "0").replace(/[^\d-]/g, ""), 10) || 0;
         if ((!setKey && !num) || qty < 1) continue;
 
-        const { frMeta, enMeta } = resolveMeta(setKey, num, null, frMaps, enMaps);
-        const rarityCategory = frMeta?.rarityCategory || enMeta?.rarityCategory || mapRarityCategory(r.rarity);
-        const name = frMeta?.name || r.name || enMeta?.name || `Carte #${num}`;
-        const img = frMeta?.img || enMeta?.img || "";
+        const { frMeta, enMeta, localMeta, imgs } = resolveMeta(setKey, num, null, frMaps, enMaps, localMaps);
+        const rarityCategory = frMeta?.rarityCategory || enMeta?.rarityCategory || localMeta?.rarityCategory || mapRarityCategory(r.rarity);
+        const name = frMeta?.name || r.name || enMeta?.name || localMeta?.name || `Carte #${num}`;
         const isFoil = variant.includes("foil");
 
         results.push({
@@ -509,7 +527,7 @@
           num,
           rarityCategory,
           rarityIcon: getRarityIconUri(rarityCategory),
-          img,
+          imgs,
           kind: isFoil ? "FOIL" : "NON_FOIL",
           missingQty: qty
         });
@@ -526,6 +544,35 @@
       }
       return `
         <span class="badge badge-missing">Manquant x ${item.missingQty}</span>
+      `;
+    }
+
+    function renderArtworkHtml(item) {
+      if (!item.imgs || item.imgs.length === 0) {
+        return `<div class="img-fallback"><span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small></div>`;
+      }
+      const candidatesAttr = encodeURIComponent(JSON.stringify(item.imgs));
+      const firstUrl = encodeURI(item.imgs[0]);
+      return `
+        <img
+          class="artwork"
+          src="${firstUrl}"
+          alt="${item.name}"
+          loading="lazy"
+          referrerpolicy="no-referrer"
+          data-candidates="${candidatesAttr}"
+          data-idx="0"
+          onerror="
+            const list = JSON.parse(decodeURIComponent(this.dataset.candidates || '[]'));
+            const nextIdx = Number(this.dataset.idx || 0) + 1;
+            if (nextIdx < list.length) {
+              this.dataset.idx = String(nextIdx);
+              this.src = encodeURI(list[nextIdx]);
+            } else {
+              this.outerHTML = '<div class=\\'img-fallback\\'><span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small></div>';
+            }
+          "
+        />
       `;
     }
 
@@ -562,13 +609,8 @@
         const article = document.createElement("article");
         article.className = "card";
 
-        const safeImg = item.img ? encodeURI(item.img) : "";
-        const imgHtml = safeImg
-          ? `<img class="artwork" src="${safeImg}" alt="${item.name}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=\\'img-fallback\\'><span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small></div>'" />`
-          : `<div class="img-fallback"><span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small></div>`;
-
         article.innerHTML = `
-          ${imgHtml}
+          ${renderArtworkHtml(item)}
           <div class="card-body">
             <div class="card-title">${item.name}</div>
             <div class="card-meta">
@@ -596,12 +638,13 @@
       initHeroIllustration();
       const statusEl = document.getElementById("status");
       try {
-        const [sourceInfo, remote] = await Promise.all([
+        const [sourceInfo, remote, localCatalog] = await Promise.all([
           loadCollectionFile(),
-          fetchRemoteCatalogs()
+          fetchRemoteCatalogs(),
+          loadLocalCatalogIfPresent()
         ]);
 
-        const { items, rawCount } = buildItemsFromData(sourceInfo, remote.fr, remote.en);
+        const { items, rawCount } = buildItemsFromData(sourceInfo, remote.fr, remote.en, localCatalog?.maps || null);
 
         const setSelect = document.getElementById("filterSet");
         setSelect.innerHTML = '<option value="">Tous les chapitres</option>';
@@ -621,7 +664,8 @@
         });
 
         render(items);
-        statusEl.textContent = `Source : ${sourceInfo.source} (${rawCount} entrées lues, Wishlist ignorée)\n${remote.summary}`;
+        const localNote = localCatalog ? ` • Catalogue local : ${localCatalog.source}` : "";
+        statusEl.textContent = `Source : ${sourceInfo.source} (${rawCount} entrées lues, Wishlist ignorée)\n${remote.summary}${localNote}`;
       } catch (err) {
         document.getElementById("stats").textContent = "Erreur de chargement";
         statusEl.textContent = err.message || "Erreur inconnue lors du chargement.";
