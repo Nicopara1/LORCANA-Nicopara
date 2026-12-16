@@ -319,9 +319,7 @@
           if (res.ok) {
             return { maps: buildCatalogMaps(await res.json()), source: url };
           }
-        } catch (_) {
-          // Optionnel : ignoré si absent
-        }
+        } catch (_) {}
       }
       return null;
     }
@@ -374,6 +372,18 @@
         cardObj.foilImages?.medium
       ];
       return rawCandidates.filter(u => typeof u === "string" && /^https?:\/\//i.test(u.trim())).map(u => u.trim());
+    }
+
+    function buildFallbackImageCandidates(setKey, num) {
+      const list = [];
+      if (setKey && num) {
+        const paddedSet = /^\d+$/.test(setKey) ? String(setKey).padStart(3, "0") : setKey;
+        const paddedNum = /^\d+$/.test(num) ? String(num).padStart(3, "0") : num;
+        list.push(`https://api.lorcast.com/v0/cards/${setKey}/${num}/image`);
+        list.push(`https://lorcanajson.org/images/fr/${paddedSet}/${paddedNum}.png`);
+        list.push(`https://lorcanajson.org/images/en/${paddedSet}/${paddedNum}.png`);
+      }
+      return list;
     }
 
     function extractCardsList(raw) {
@@ -459,10 +469,15 @@
       const enMeta = (setKey || num ? enMaps?.bySetNum.get(key) : null) || (idStr ? enMaps?.byNumericId.get(idStr) : null);
       const localMeta = (setKey || num ? localMaps?.bySetNum.get(key) : null) || (idStr ? localMaps?.byNumericId.get(idStr) : null);
 
+      const chosen = frMeta || enMeta || localMeta;
+      const finalSetKey = setKey || chosen?.setKey || "";
+      const finalNum = num || chosen?.num || idStr;
+
       const imgs = [
         ...(frMeta?.imgs || []),
         ...(enMeta?.imgs || []),
-        ...(localMeta?.imgs || [])
+        ...(localMeta?.imgs || []),
+        ...buildFallbackImageCandidates(finalSetKey, finalNum)
       ];
       const uniqueImgs = [...new Set(imgs)];
 
@@ -559,7 +574,6 @@
           src="${firstUrl}"
           alt="${item.name}"
           loading="lazy"
-          referrerpolicy="no-referrer"
           data-candidates="${candidatesAttr}"
           data-idx="0"
           onerror="
