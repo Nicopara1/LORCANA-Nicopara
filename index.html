@@ -368,7 +368,6 @@
      */
     const HERO_IMAGE_URL = "./banniere_peter_pan.jpeg";
 
-    // Liste des raretés prises en charge (toute rareté non identifiée bascule sur "Promo")
     const RARITY_CATEGORIES = [
       "Commune",
       "Peu commune",
@@ -381,7 +380,6 @@
       "Promo"
     ];
 
-    // Fichiers icônes à la racine du dépôt
     const RARITY_ICON_URLS = {
       "Commune": "./commune.png",
       "Peu commune": "./peu_commune.png",
@@ -424,11 +422,9 @@
 
     function formatChapterLabel(setKey) {
       if (!setKey) return "Chapitre inconnu";
-      if (/^\d+$/.test(setKey)) return `Chapitre ${parseInt(setKey, 10)}`;
-      return `Chapitre ${setKey}`;
+      if (/^\d+$/.test(setKey)) return `Chapitre ${parseInt(setKey, 10)}`; return `Chapitre ${setKey}`;
     }
 
-    // Si la rareté n'est pas identifiée dans le référentiel, retourne "Promo"
     function mapRarityCategory(rawRarity) {
       const r = String(rawRarity || "").trim().toLowerCase();
       if (r === "common" || r === "commune") return "Commune";
@@ -549,4 +545,151 @@
         const rawSet = String(c.setCode || c.setNumber || c.set || "").trim();
         const setKey = normalizeSetKey(rawSet);
         const num = String(c.number ?? c.collectorNumber ?? "").trim();
-        if
+        if (!setKey && !num) continue;
+
+        const rarityCategory = mapRarityCategory(c.rarity);
+        const imgs = extractImageCandidates(c);
+        const meta = {
+          name: c.fullName || c.name || `Carte #${num}`, setKey, chapterLabel: formatChapterLabel(setKey), num, rarityCategory, imgs };  bySetNum.set(`${setKey}|${num}`, meta);  for (const idField of [c.id, c.cardId, c.lorcanaId, c.uniqueId]) { if (idField !== null && idField !== undefined && String(idField).trim() !== "") { byNumericId.set(String(idField).trim(), meta); } } }  return { bySetNum, byNumericId, count: list.length }; }  async function fetchRemoteCatalogs() { const results = await Promise.allSettled( REMOTE_SOURCES.map(async (src) => { const res = await fetch(src.url, { cache: "no-store" }); if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return { src, maps: buildCatalogMaps(await res.json()) };
+        })
+      );
+
+      const catalogs = { fr: null, en: null };
+      results.forEach((r, idx) => {
+        const src = REMOTE_SOURCES[idx];
+        if (r.status === "fulfilled") {
+          catalogs[src.lang] = r.value.maps;
+        }
+      });
+
+      return catalogs;
+    }
+
+    async function fetchLorcastImageUrl(setKey, num) {
+      if (!setKey || !num) return "";
+      const cacheKey = `${setKey}\vert{}${num}`;
+      if (lorcastCache.has(cacheKey)) return lorcastCache.get(cacheKey);
+
+      try {
+        const res = await fetch(`https://api.lorcast.com/v0/cards/${encodeURIComponent(setKey)}/${encodeURIComponent(num)}`);
+        if (!res.ok) {
+          lorcastCache.set(cacheKey, "");
+          return "";
+        }
+        const data = await res.json();
+        const url =
+          data?.image_uris?.digital?.normal ||
+          data?.image_uris?.digital?.large ||
+          data?.image_uris?.digital?.small ||
+          "";
+        lorcastCache.set(cacheKey, url);
+        return url;
+      } catch (_) {
+        lorcastCache.set(cacheKey, "");
+        return "";
+      }
+    }
+
+    function resolveMeta(setKey, num, numericId, frMaps, enMaps, localMaps) {
+      const key = `${setKey}\vert{}${num}`;
+      const idStr = numericId !== undefined && numericId !== null ? String(numericId).trim() : "";
+
+      const frMeta = (setKey || num ? frMaps?.bySetNum.get(key) : null) || (idStr ? frMaps?.byNumericId.get(idStr) : null);
+      const enMeta = (setKey || num ? enMaps?.bySetNum.get(key) : null) || (idStr ? enMaps?.byNumericId.get(idStr) : null);
+      const localMeta = (setKey || num ? localMaps?.bySetNum.get(key) : null) || (idStr ? localMaps?.byNumericId.get(idStr) : null);
+
+      const imgs = [
+        ...(frMeta?.imgs || []),
+        ...(enMeta?.imgs || []),
+        ...(localMeta?.imgs || [])
+      ];
+      return { frMeta, enMeta, localMeta, imgs: [...new Set(imgs)] };
+    }
+
+    function upsertGroupedItem(groupedMap, rawEntry) {
+      const groupKey = rawEntry.setKey && rawEntry.num
+        ? `${rawEntry.setKey}\vert{}${rawEntry.num}`
+        : `ID|${rawEntry.num}\vert{}${rawEntry.name}`;
+
+      let existing = groupedMap.get(groupKey);
+      if (!existing) {
+        existing = {
+          key: groupKey,
+          name: rawEntry.name,
+          setKey: rawEntry.setKey,
+          chapterLabel: rawEntry.chapterLabel,
+          num: rawEntry.num,
+          rarityCategory: rawEntry.rarityCategory,
+          rarityIcon: rawEntry.rarityIcon,
+          imgs: rawEntry.imgs,
+          normalQty: 0,
+          foilQty: 0
+        };
+        groupedMap.set(groupKey, existing);
+      } else {
+        if ((!existing.imgs || existing.imgs.length === 0) && rawEntry.imgs?.length) {
+          existing.imgs = rawEntry.imgs;
+        }
+        if (existing.rarityCategory === "Promo" && rawEntry.rarityCategory !== "Promo") {
+          existing.rarityCategory = rawEntry.rarityCategory;
+          existing.rarityIcon = rawEntry.rarityIcon;
+        }
+        if (!existing.setKey && rawEntry.setKey) {
+          existing.setKey = rawEntry.setKey;
+          existing.chapterLabel = rawEntry.chapterLabel;
+        }
+      }
+
+      if (rawEntry.isFoil) {
+        existing.foilQty += rawEntry.qty;
+      } else {
+        existing.normalQty += rawEntry.qty;
+      }
+    }
+
+    function buildItemsFromData(sourceInfo, frMaps, enMaps, localMaps) {
+      const grouped = new Map();
+      const isJson = sourceInfo.source.endsWith(".json") || sourceInfo.text.trim().startsWith("{");
+
+      if (isJson) {
+        const parsedJson = JSON.parse(sourceInfo.text);
+        const ownedList = Array.isArray(parsedJson?.OwnedCardQuantitiesV2) ? parsedJson.OwnedCardQuantitiesV2 : [];
+
+        for (const entry of ownedList) {
+          const qty = parseInt(String(entry?.Quantity ?? "0"), 10) || 0;
+          if (qty < 1) continue;
+
+          const typeStr = String(entry?.Type ?? "").toLowerCase().trim();
+          const isFoil = typeStr.includes("foil");
+          const idVal = entry?.Id;
+
+          const { frMeta, enMeta, localMeta, imgs } = resolveMeta("", "", idVal, frMaps, enMaps, localMaps);
+          const chosen = frMeta || enMeta || localMeta;
+          const setKey = chosen?.setKey || "";
+          const num = chosen?.num || String(idVal ?? "");
+          const name = frMeta?.name || enMeta?.name || localMeta?.name || `Carte #${num}`; const rarityCategory = chosen?.rarityCategory \vert{}\vert{} "Promo";  upsertGroupedItem(grouped, { name, setKey, chapterLabel: formatChapterLabel(setKey), num, rarityCategory, rarityIcon: getRarityIconUri(rarityCategory), imgs, isFoil, qty }); } return { items: [...grouped.values()], rawCount: ownedList.length }; }  const rows = parseCSVRows(sourceInfo.text); for (const r of rows) { const rawSet = r["set number"] ?? r.set ?? r["set code"] ?? r.chapter ?? ""; const setKey = normalizeSetKey(rawSet); const num = String(r["card number"] ?? r.number ?? r.num ?? "").trim(); const variant = String(r.variant ?? "").toLowerCase().trim(); const qty = parseInt(String(r.count ?? r.quantity ?? "0").replace(/[^\d-]/g, ""), 10) \vert{}\vert{} 0; if ((!setKey && !num) \vert{}\vert{} qty < 1) continue;  const { frMeta, enMeta, localMeta, imgs } = resolveMeta(setKey, num, null, frMaps, enMaps, localMaps); const rarityCategory = r.rarity ? mapRarityCategory(r.rarity) : (frMeta?.rarityCategory \vert{}\vert{} enMeta?.rarityCategory \vert{}\vert{} localMeta?.rarityCategory \vert{}\vert{} "Promo"); const name = frMeta?.name \vert{}\vert{} r.name \vert{}\vert{} enMeta?.name \vert{}\vert{} localMeta?.name \vert{}\vert{} `Carte #${num}`;
+        const isFoil = variant.includes("foil");
+
+        upsertGroupedItem(grouped, {
+          name,
+          setKey,
+          chapterLabel: formatChapterLabel(setKey),
+          num,
+          rarityCategory,
+          rarityIcon: getRarityIconUri(rarityCategory),
+          imgs,
+          isFoil,
+          qty
+        });
+      }
+      return { items: [...grouped.values()], rawCount: rows.length };
+    }
+
+    function renderCardBadges(item) {
+      const badges = [];
+      if (item.normalQty >= 1) {
+        badges.push(`<span class="badge badge-normal">Normal x ${item.normalQty}</span>`);
+      }
+      if (item.foilQty >= 1) {
+        badges.push(`<span class="badge badge-foil
