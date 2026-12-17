@@ -13,6 +13,7 @@
       --muted: #9aa6b8;
       --missing: #ef4444;
       --foil: #f59e0b;
+      --accent: #4ea8de;
       --border: #2c374b;
     }
     * { box-sizing: border-box; }
@@ -42,7 +43,7 @@
     }
     .hero-banner img {
       width: 100%;
-      max-height: 220px;
+      max-height: 240px;
       object-fit: cover;
       display: block;
     }
@@ -54,15 +55,28 @@
     }
     h1 { margin: 0 0 0.35rem; font-size: 1.4rem; }
     .subtitle { color: var(--muted); font-size: 0.9rem; margin: 0; }
+
     .controls {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
       padding: 1rem;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
     }
-    label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
+    .controls-top {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.75rem;
+      align-items: end;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
     select, input {
       background: var(--surface-2);
       color: var(--text);
@@ -71,6 +85,127 @@
       padding: 0.55rem 0.65rem;
       font-size: 0.9rem;
     }
+
+    .filter-row-block {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .filter-row-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .clear-link {
+      background: transparent;
+      border: none;
+      color: #8ad0fa;
+      font-size: 0.75rem;
+      cursor: pointer;
+      padding: 0;
+    }
+    .clear-link:hover { text-decoration: underline; }
+
+    .single-line-strip {
+      display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 0.5rem;
+      overflow-x: auto;
+      padding-bottom: 0.25rem;
+      scrollbar-width: thin;
+    }
+
+    .mode-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.48rem 0.9rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .mode-btn.active[data-mode="NON_FOIL"] {
+      background: rgba(78, 168, 222, 0.22);
+      border-color: var(--accent);
+      color: #bae6fd;
+      box-shadow: 0 0 0 1px rgba(78, 168, 222, 0.35);
+    }
+    .mode-btn.active[data-mode="FOIL"] {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--foil);
+      color: #fde68a;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+    }
+
+    /* Boutons image de rareté uniquement (sans texte) */
+    .rarity-img-btn {
+      width: 42px;
+      height: 42px;
+      padding: 5px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .rarity-img-btn:hover {
+      border-color: #64748b;
+      transform: translateY(-1px);
+    }
+    .rarity-img-btn.active {
+      border-color: var(--accent);
+      background: rgba(78, 168, 222, 0.22);
+      box-shadow: 0 0 0 2px rgba(78, 168, 222, 0.35);
+    }
+    .rarity-img-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Pastilles circulaires pour les chapitres */
+    .chapter-circle-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .chapter-circle-btn:hover { border-color: #64748b; }
+    .chapter-circle-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #091018;
+      box-shadow: 0 0 0 2px rgba(78, 168, 222, 0.3);
+    }
+
     .stats {
       padding: 0.75rem 1rem;
       font-size: 0.9rem;
@@ -169,61 +304,53 @@
         <div class="hero-placeholder">Emplacement réservé pour l'image d'illustration en haut de page</div>
       </div>
       <h1>LORCANA-Nicopara — Cartes Recherchées</h1>
-      <p class="subtitle">Cartes manquantes identifiées en normal ou foil (hors Wishlist)</p>
+      <p class="subtitle">Cartes manquantes en version normale ou foil (hors Wishlist)</p>
     </div>
   </header>
 
   <section class="controls">
     <div class="container" style="display:contents;">
-      <label>
-        Chapitre
-        <select id="filterSet"><option value="">Tous les chapitres</option></select>
-      </label>
-      <label>
-        Rareté
-        <select id="filterRarity">
-          <option value="">Toutes les raretés</option>
-          <option value="Commune">Commune</option>
-          <option value="Peu commune">Peu commune</option>
-          <option value="Rare">Rare</option>
-          <option value="Super rare">Super rare</option>
-          <option value="Légendaire">Légendaire</option>
-          <option value="Épique">Épique</option>
-          <option value="Iconique">Iconique</option>
-          <option value="Autre">Autre</option>
-        </select>
-      </label>
-      <label>
-        Variante
-        <select id="filterType">
-          <option value="ALL">Toutes</option>
-          <option value="NON_FOIL">Non-Foil</option>
-          <option value="FOIL">Foil</option>
-        </select>
-      </label>
-      <label>
-        Quantité manquante
-        <select id="filterQty">
-          <option value="">Toutes</option>
-          <option value="1">1</option>
-          <option value="2">2</option>
-          <option value="3">3</option>
-          <option value="4">4</option>
-          <option value="5">5+</option>
-        </select>
-      </label>
-      <label>
-        Recherche rapide
-        <input id="filterSearch" type="search" placeholder="Nom ou n° de carte..." />
-      </label>
-      <label>
-        Trier par
-        <select id="sortBy">
-          <option value="set_num">Chapitre & Numéro</option>
-          <option value="qty_desc">Quantité manquante (décroissant)</option>
-          <option value="name_asc">Nom (A → Z)</option>
-        </select>
-      </label>
+      <div class="filter-row-block">
+        <div class="filter-row-label">
+          <span>Version manquante</span>
+          <button type="button" class="clear-link" id="clearModes">Réinitialiser</button>
+        </div>
+        <div class="single-line-strip" id="modeButtons">
+          <button type="button" class="mode-btn" data-mode="NON_FOIL" aria-pressed="false">Normal</button>
+          <button type="button" class="mode-btn" data-mode="FOIL" aria-pressed="false">Foil</button>
+        </div>
+      </div>
+
+      <div class="filter-row-block">
+        <div class="filter-row-label">
+          <span>Raretés</span>
+          <button type="button" class="clear-link" id="clearRarities">Tout désélectionner</button>
+        </div>
+        <div class="single-line-strip" id="rarityButtons"></div>
+      </div>
+
+      <div class="filter-row-block">
+        <div class="filter-row-label">
+          <span>Chapitres</span>
+          <button type="button" class="clear-link" id="clearSets">Tout désélectionner</button>
+        </div>
+        <div class="single-line-strip" id="setButtons"></div>
+      </div>
+
+      <div class="controls-top">
+        <label>
+          Recherche rapide
+          <input id="filterSearch" type="search" placeholder="Nom ou n° de carte..." />
+        </label>
+        <label>
+          Trier par
+          <select id="sortBy">
+            <option value="set_num">Chapitre & Numéro</option>
+            <option value="qty_desc">Quantité manquante (décroissant)</option>
+            <option value="name_asc">Nom (A → Z)</option>
+          </select>
+        </label>
+      </div>
     </div>
   </section>
 
@@ -244,7 +371,19 @@
      * https://vladimir-aubrecht.github.io/LorcanaExporter/
      * https://github.com/vladimir-aubrecht/LorcanaExporter
      */
+    // Mets ici le nom de ton image de bannière placée à la racine (ex: "./banniere.jpg")
     const HERO_IMAGE_URL = "";
+
+    const RARITY_CATEGORIES = [
+      "Commune",
+      "Peu commune",
+      "Rare",
+      "Super rare",
+      "Légendaire",
+      "Épique",
+      "Iconique",
+      "Autre"
+    ];
 
     const RARITY_ICON_URLS = {
       "Commune": "./commune.png",
@@ -257,12 +396,20 @@
       "Autre": "./commune.png"
     };
 
+    // CSV prioritaire car il fournit directement (Set Number, Card Number)
     const DATA_CANDIDATES = ["./collection.csv", "./collection.json"];
     const LOCAL_CATALOG_CANDIDATES = ["./catalog.json"];
     const REMOTE_SOURCES = [
       { id: "LorcanaJSON FR", url: "https://lorcanajson.org/files/current/fr/allCards.json", lang: "fr" },
       { id: "LorcanaJSON EN", url: "https://lorcanajson.org/files/current/en/allCards.json", lang: "en" }
     ];
+
+    const state = {
+      selectedModes: new Set(),
+      selectedRarities: new Set(),
+      selectedSets: new Set(),
+      allItems: []
+    };
 
     function initHeroIllustration() {
       if (!HERO_IMAGE_URL) return;
@@ -303,8 +450,16 @@
       for (const url of DATA_CANDIDATES) {
         try {
           const res = await fetch(url, { cache: "no-store" });
-          if (res.ok) return { text: await res.text(), source: url };
-          errors.push(`${url} (HTTP ${res.status})`);
+          if (!res.ok) {
+            errors.push(`${url} (HTTP ${res.status})`);
+            continue;
+          }
+          const text = await res.text();
+          if (!text || !text.trim()) {
+            errors.push(`${url} (fichier vide)`);
+            continue;
+          }
+          return { text, source: url };
         } catch (e) {
           errors.push(`${url} (${e.message || "erreur réseau"})`);
         }
@@ -316,9 +471,7 @@
       for (const url of LOCAL_CATALOG_CANDIDATES) {
         try {
           const res = await fetch(url, { cache: "no-store" });
-          if (res.ok) {
-            return { maps: buildCatalogMaps(await res.json()), source: url };
-          }
+          if (res.ok) return { maps: buildCatalogMaps(await res.json()), source: url };
         } catch (_) {}
       }
       return null;
@@ -371,7 +524,9 @@
         cardObj.foilImages?.large,
         cardObj.foilImages?.medium
       ];
-      return rawCandidates.filter(u => typeof u === "string" && /^https?:\/\//i.test(u.trim())).map(u => u.trim());
+      return rawCandidates
+        .filter(u => typeof u === "string" && /^https?:\/\//i.test(u.trim()))
+        .map(u => u.trim());
     }
 
     function buildFallbackImageCandidates(setKey, num) {
@@ -479,15 +634,14 @@
         ...(localMeta?.imgs || []),
         ...buildFallbackImageCandidates(finalSetKey, finalNum)
       ];
-      const uniqueImgs = [...new Set(imgs)];
-
-      return { frMeta, enMeta, localMeta, imgs: uniqueImgs };
+      return { frMeta, enMeta, localMeta, imgs: [...new Set(imgs)] };
     }
 
     function buildItemsFromData(sourceInfo, frMaps, enMaps, localMaps) {
       const results = [];
+      const isJson = sourceInfo.source.endsWith(".json") || sourceInfo.text.trim().startsWith("{");
 
-      if (sourceInfo.source.endsWith(".json")) {
+      if (isJson) {
         const parsedJson = JSON.parse(sourceInfo.text);
         const ownedList = Array.isArray(parsedJson?.OwnedCardQuantitiesV2) ? parsedJson.OwnedCardQuantitiesV2 : [];
 
@@ -557,9 +711,7 @@
           <span class="badge badge-missing">Manquant x ${item.missingQty}</span>
         `;
       }
-      return `
-        <span class="badge badge-missing">Manquant x ${item.missingQty}</span>
-      `;
+      return `<span class="badge badge-missing">Manquant x ${item.missingQty}</span>`;
     }
 
     function renderArtworkHtml(item) {
@@ -590,22 +742,22 @@
       `;
     }
 
-    function render(items) {
-      const filterSet = document.getElementById("filterSet").value;
-      const filterRarity = document.getElementById("filterRarity").value;
-      const filterType = document.getElementById("filterType").value;
-      const filterQty = document.getElementById("filterQty").value;
+    function matchesModeSelection(item) {
+      if (item.missingQty < 1) return false;
+      if (state.selectedModes.size === 0) return true;
+      if (state.selectedModes.has("FOIL") && item.kind === "FOIL") return true;
+      if (state.selectedModes.has("NON_FOIL") && item.kind === "NON_FOIL") return true;
+      return false;
+    }
+
+    function render() {
       const search = document.getElementById("filterSearch").value.trim().toLowerCase();
       const sortBy = document.getElementById("sortBy").value;
 
-      const filtered = items.filter(item => {
-        if (filterSet && item.setKey !== filterSet) return false;
-        if (filterRarity && item.rarityCategory !== filterRarity) return false;
-        if (filterType !== "ALL" && item.kind !== filterType) return false;
-        if (filterQty) {
-          if (filterQty === "5" && item.missingQty < 5) return false;
-          if (filterQty !== "5" && String(item.missingQty) !== filterQty) return false;
-        }
+      const filtered = state.allItems.filter(item => {
+        if (!matchesModeSelection(item)) return false;
+        if (state.selectedRarities.size > 0 && !state.selectedRarities.has(item.rarityCategory)) return false;
+        if (state.selectedSets.size > 0 && !state.selectedSets.has(item.setKey)) return false;
         if (search && !`${item.name} ${item.num} ${item.chapterLabel} ${item.rarityCategory}`.toLowerCase().includes(search)) return false;
         return true;
       });
@@ -622,7 +774,6 @@
       for (const item of filtered) {
         const article = document.createElement("article");
         article.className = "card";
-
         article.innerHTML = `
           ${renderArtworkHtml(item)}
           <div class="card-body">
@@ -631,9 +782,7 @@
               <span>${item.chapterLabel} • #${item.num}</span>
               <img class="rarity-icon" src="${item.rarityIcon}" alt="${item.rarityCategory}" title="${item.rarityCategory}" />
             </div>
-            <div class="badges">
-              ${renderCardBadges(item)}
-            </div>
+            <div class="badges">${renderCardBadges(item)}</div>
           </div>
         `;
         fragment.appendChild(article);
@@ -648,8 +797,122 @@
       `;
     }
 
+    function bindModeButtons() {
+      const buttons = document.querySelectorAll("#modeButtons .mode-btn");
+      for (const btn of buttons) {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.mode;
+          if (state.selectedModes.has(mode)) {
+            state.selectedModes.delete(mode);
+            btn.classList.remove("active");
+            btn.setAttribute("aria-pressed", "false");
+          } else {
+            state.selectedModes.add(mode);
+            btn.classList.add("active");
+            btn.setAttribute("aria-pressed", "true");
+          }
+          render();
+        });
+      }
+      document.getElementById("clearModes").addEventListener("click", () => {
+        state.selectedModes.clear();
+        for (const btn of buttons) {
+          btn.classList.remove("active");
+          btn.setAttribute("aria-pressed", "false");
+        }
+        render();
+      });
+    }
+
+    function buildRarityImageButtons() {
+      const container = document.getElementById("rarityButtons");
+      container.innerHTML = "";
+      for (const rarity of RARITY_CATEGORIES) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "rarity-img-btn";
+        btn.dataset.rarity = rarity;
+        btn.setAttribute("aria-pressed", "false");
+        btn.setAttribute("aria-label", rarity);
+        btn.title = rarity;
+
+        const img = document.createElement("img");
+        img.src = getRarityIconUri(rarity);
+        img.alt = rarity;
+        img.onerror = () => {
+          img.style.display = "none";
+          btn.textContent = rarity[0];
+        };
+
+        btn.appendChild(img);
+        btn.addEventListener("click", () => {
+          if (state.selectedRarities.has(rarity)) {
+            state.selectedRarities.delete(rarity);
+            btn.classList.remove("active");
+            btn.setAttribute("aria-pressed", "false");
+          } else {
+            state.selectedRarities.add(rarity);
+            btn.classList.add("active");
+            btn.setAttribute("aria-pressed", "true");
+          }
+          render();
+        });
+        container.appendChild(btn);
+      }
+      document.getElementById("clearRarities").addEventListener("click", () => {
+        state.selectedRarities.clear();
+        container.querySelectorAll(".rarity-img-btn").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-pressed", "false");
+        });
+        render();
+      });
+    }
+
+    function buildChapterCircleButtons(items) {
+      const container = document.getElementById("setButtons");
+      container.innerHTML = "";
+      const uniqueSets = [...new Set(items.map(i => i.setKey).filter(Boolean))]
+        .sort((a, b) => (Number(a) - Number(b)) || a.localeCompare(b, "fr"));
+
+      for (const setKey of uniqueSets) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chapter-circle-btn";
+        btn.dataset.set = setKey;
+        btn.setAttribute("aria-pressed", "false");
+        btn.textContent = /^\d+$/.test(setKey) ? String(parseInt(setKey, 10)) : setKey;
+        btn.title = formatChapterLabel(setKey);
+
+        btn.addEventListener("click", () => {
+          if (state.selectedSets.has(setKey)) {
+            state.selectedSets.delete(setKey);
+            btn.classList.remove("active");
+            btn.setAttribute("aria-pressed", "false");
+          } else {
+            state.selectedSets.add(setKey);
+            btn.classList.add("active");
+            btn.setAttribute("aria-pressed", "true");
+          }
+          render();
+        });
+        container.appendChild(btn);
+      }
+      document.getElementById("clearSets").addEventListener("click", () => {
+        state.selectedSets.clear();
+        container.querySelectorAll(".chapter-circle-btn").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-pressed", "false");
+        });
+        render();
+      });
+    }
+
     async function init() {
       initHeroIllustration();
+      bindModeButtons();
+      buildRarityImageButtons();
+
       const statusEl = document.getElementById("status");
       try {
         const [sourceInfo, remote, localCatalog] = await Promise.all([
@@ -659,25 +922,16 @@
         ]);
 
         const { items, rawCount } = buildItemsFromData(sourceInfo, remote.fr, remote.en, localCatalog?.maps || null);
+        state.allItems = items;
+        buildChapterCircleButtons(items);
 
-        const setSelect = document.getElementById("filterSet");
-        setSelect.innerHTML = '<option value="">Tous les chapitres</option>';
-        const uniqueSets = [...new Map(items.filter(i => i.setKey).map(i => [i.setKey, i.chapterLabel])).entries()]
-          .sort((a, b) => (Number(a[0]) - Number(b[0])) || a[1].localeCompare(b[1], "fr"));
-        for (const [key, label] of uniqueSets) {
-          const opt = document.createElement("option");
-          opt.value = key;
-          opt.textContent = label;
-          setSelect.appendChild(opt);
-        }
-
-        ["filterSet", "filterRarity", "filterType", "filterQty", "filterSearch", "sortBy"].forEach(id => {
+        ["filterSearch", "sortBy"].forEach(id => {
           const el = document.getElementById(id);
-          el.oninput = () => render(items);
-          el.onchange = () => render(items);
+          el.oninput = () => render();
+          el.onchange = () => render();
         });
 
-        render(items);
+        render();
         const localNote = localCatalog ? ` • Catalogue local : ${localCatalog.source}` : "";
         statusEl.textContent = `Source : ${sourceInfo.source} (${rawCount} entrées lues, Wishlist ignorée)\n${remote.summary}${localNote}`;
       } catch (err) {
