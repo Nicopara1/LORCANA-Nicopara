@@ -13,6 +13,7 @@
       --muted: #9aa6b8;
       --missing: #ef4444;
       --foil: #f59e0b;
+      --normal: #38bdf8;
       --accent: #4ea8de;
       --border: #2c374b;
     }
@@ -137,10 +138,10 @@
       transition: background 0.15s ease, border-color 0.15s ease;
     }
     .mode-btn.active[data-mode="NON_FOIL"] {
-      background: rgba(78, 168, 222, 0.22);
-      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--normal);
       color: #bae6fd;
-      box-shadow: 0 0 0 1px rgba(78, 168, 222, 0.35);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
     }
     .mode-btn.active[data-mode="FOIL"] {
       background: rgba(245, 158, 11, 0.22);
@@ -149,7 +150,6 @@
       box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
     }
 
-    /* Boutons image de rareté uniquement (sans texte) */
     .rarity-img-btn {
       width: 42px;
       height: 42px;
@@ -181,7 +181,6 @@
       pointer-events: none;
     }
 
-    /* Pastilles circulaires pour les chapitres */
     .chapter-circle-btn {
       width: 36px;
       height: 36px;
@@ -275,8 +274,8 @@
       border-radius: 5px;
       display: inline-block;
     }
-    .badge-foil-label { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
-    .badge-missing { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+    .badge-normal { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .badge-foil { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
     .status {
       padding: 1rem 1rem 0.5rem;
       text-align: center;
@@ -304,7 +303,7 @@
         <div class="hero-placeholder">Emplacement réservé pour l'image d'illustration en haut de page</div>
       </div>
       <h1>LORCANA-Nicopara — Cartes Recherchées</h1>
-      <p class="subtitle">Cartes manquantes en version normale ou foil (hors Wishlist)</p>
+      <p class="subtitle">Cartes manquantes regroupées par carte (Normal / Foil, hors Wishlist)</p>
     </div>
   </header>
 
@@ -371,7 +370,6 @@
      * https://vladimir-aubrecht.github.io/LorcanaExporter/
      * https://github.com/vladimir-aubrecht/LorcanaExporter
      */
-    // Remplace par le nom exact du fichier bannière à la racine si tu l'as uploadé (ex: "./banniere_lorcana.jpg")
     const HERO_IMAGE_URL = "";
 
     const RARITY_CATEGORIES = [
@@ -646,8 +644,49 @@
       return { frMeta, enMeta, localMeta, imgs: [...new Set(imgs)] };
     }
 
+    function upsertGroupedItem(groupedMap, rawEntry) {
+      const groupKey = rawEntry.setKey && rawEntry.num
+        ? `${rawEntry.setKey}|${rawEntry.num}`
+        : `ID|${rawEntry.num}|${rawEntry.name}`;
+
+      let existing = groupedMap.get(groupKey);
+      if (!existing) {
+        existing = {
+          key: groupKey,
+          name: rawEntry.name,
+          setKey: rawEntry.setKey,
+          chapterLabel: rawEntry.chapterLabel,
+          num: rawEntry.num,
+          rarityCategory: rawEntry.rarityCategory,
+          rarityIcon: rawEntry.rarityIcon,
+          imgs: rawEntry.imgs,
+          normalQty: 0,
+          foilQty: 0
+        };
+        groupedMap.set(groupKey, existing);
+      } else {
+        if ((!existing.imgs || existing.imgs.length === 0) && rawEntry.imgs?.length) {
+          existing.imgs = rawEntry.imgs;
+        }
+        if (existing.rarityCategory === "Autre" && rawEntry.rarityCategory !== "Autre") {
+          existing.rarityCategory = rawEntry.rarityCategory;
+          existing.rarityIcon = rawEntry.rarityIcon;
+        }
+        if (!existing.setKey && rawEntry.setKey) {
+          existing.setKey = rawEntry.setKey;
+          existing.chapterLabel = rawEntry.chapterLabel;
+        }
+      }
+
+      if (rawEntry.isFoil) {
+        existing.foilQty += rawEntry.qty;
+      } else {
+        existing.normalQty += rawEntry.qty;
+      }
+    }
+
     function buildItemsFromData(sourceInfo, frMaps, enMaps, localMaps) {
-      const results = [];
+      const grouped = new Map();
       const isJson = sourceInfo.source.endsWith(".json") || sourceInfo.text.trim().startsWith("{");
 
       if (isJson) {
@@ -669,7 +708,7 @@
           const name = frMeta?.name || enMeta?.name || localMeta?.name || `Carte #${num}`;
           const rarityCategory = chosen?.rarityCategory || "Autre";
 
-          results.push({
+          upsertGroupedItem(grouped, {
             name,
             setKey,
             chapterLabel: formatChapterLabel(setKey),
@@ -677,11 +716,11 @@
             rarityCategory,
             rarityIcon: getRarityIconUri(rarityCategory),
             imgs,
-            kind: isFoil ? "FOIL" : "NON_FOIL",
-            missingQty: qty
+            isFoil,
+            qty
           });
         }
-        return { items: results, rawCount: ownedList.length };
+        return { items: [...grouped.values()], rawCount: ownedList.length };
       }
 
       const rows = parseCSVRows(sourceInfo.text);
@@ -698,7 +737,7 @@
         const name = frMeta?.name || r.name || enMeta?.name || localMeta?.name || `Carte #${num}`;
         const isFoil = variant.includes("foil");
 
-        results.push({
+        upsertGroupedItem(grouped, {
           name,
           setKey,
           chapterLabel: formatChapterLabel(setKey),
@@ -706,21 +745,22 @@
           rarityCategory,
           rarityIcon: getRarityIconUri(rarityCategory),
           imgs,
-          kind: isFoil ? "FOIL" : "NON_FOIL",
-          missingQty: qty
+          isFoil,
+          qty
         });
       }
-      return { items: results, rawCount: rows.length };
+      return { items: [...grouped.values()], rawCount: rows.length };
     }
 
     function renderCardBadges(item) {
-      if (item.kind === "FOIL") {
-        return `
-          <span class="badge badge-foil-label">Foil manquante</span>
-          <span class="badge badge-missing">Manquant x ${item.missingQty}</span>
-        `;
+      const badges = [];
+      if (item.normalQty >= 1) {
+        badges.push(`<span class="badge badge-normal">Normal${item.normalQty > 1 ? ` x${item.normalQty}` : ""}</span>`);
       }
-      return `<span class="badge badge-missing">Manquant x ${item.missingQty}</span>`;
+      if (item.foilQty >= 1) {
+        badges.push(`<span class="badge badge-foil">Foil${item.foilQty > 1 ? ` x${item.foilQty}` : ""}</span>`);
+      }
+      return badges.join("");
     }
 
     function renderArtworkHtml(item) {
@@ -792,36 +832,46 @@
       }
     }
 
-    function matchesModeSelection(item) {
-      if (item.missingQty < 1) return false;
-      if (state.selectedModes.size === 0) return true;
-      if (state.selectedModes.has("FOIL") && item.kind === "FOIL") return true;
-      if (state.selectedModes.has("NON_FOIL") && item.kind === "NON_FOIL") return true;
-      return false;
+    function getFilteredQty(item) {
+      const hasNormal = item.normalQty >= 1;
+      const hasFoil = item.foilQty >= 1;
+      if (!hasNormal && !hasFoil) return 0;
+
+      if (state.selectedModes.size === 0) {
+        return item.normalQty + item.foilQty;
+      }
+      let total = 0;
+      if (state.selectedModes.has("NON_FOIL") && hasNormal) total += item.normalQty;
+      if (state.selectedModes.has("FOIL") && hasFoil) total += item.foilQty;
+      return total;
     }
 
     function render() {
       const search = document.getElementById("filterSearch").value.trim().toLowerCase();
       const sortBy = document.getElementById("sortBy").value;
 
-      const filtered = state.allItems.filter(item => {
-        if (!matchesModeSelection(item)) return false;
-        if (state.selectedRarities.size > 0 && !state.selectedRarities.has(item.rarityCategory)) return false;
-        if (state.selectedSets.size > 0 && !state.selectedSets.has(item.setKey)) return false;
-        if (search && !`${item.name} ${item.num} ${item.chapterLabel} ${item.rarityCategory}`.toLowerCase().includes(search)) return false;
-        return true;
-      });
+      const filtered = state.allItems
+        .map(item => ({ item, activeQty: getFilteredQty(item) }))
+        .filter(({ item, activeQty }) => {
+          if (activeQty < 1) return false;
+          if (state.selectedRarities.size > 0 && !state.selectedRarities.has(item.rarityCategory)) return false;
+          if (state.selectedSets.size > 0 && !state.selectedSets.has(item.setKey)) return false;
+          if (search && !`${item.name} ${item.num} ${item.chapterLabel} ${item.rarityCategory}`.toLowerCase().includes(search)) return false;
+          return true;
+        });
 
       filtered.sort((a, b) => {
-        if (sortBy === "qty_desc") return b.missingQty - a.missingQty || a.name.localeCompare(b.name, "fr");
-        if (sortBy === "name_asc") return a.name.localeCompare(b.name, "fr");
-        return (Number(a.setKey) - Number(b.setKey)) || a.setKey.localeCompare(b.setKey, "fr") || (Number(a.num) - Number(b.num));
+        if (sortBy === "qty_desc") return b.activeQty - a.activeQty || a.item.name.localeCompare(b.item.name, "fr");
+        if (sortBy === "name_asc") return a.item.name.localeCompare(b.item.name, "fr");
+        return (Number(a.item.setKey) - Number(b.item.setKey))
+          || a.item.setKey.localeCompare(b.item.setKey, "fr")
+          || (Number(a.item.num) - Number(b.item.num));
       });
 
       const grid = document.getElementById("grid");
       const fragment = document.createDocumentFragment();
 
-      for (const item of filtered) {
+      for (const { item } of filtered) {
         const article = document.createElement("article");
         article.className = "card";
         article.innerHTML = `
@@ -845,9 +895,9 @@
         hydrateFallbackImages(pendingBoxes);
       }
 
-      const totalMissingCards = filtered.reduce((acc, cur) => acc + cur.missingQty, 0);
+      const totalMissingCards = filtered.reduce((acc, cur) => acc + cur.activeQty, 0);
       document.getElementById("stats").innerHTML = `
-        <span><strong>${filtered.length}</strong> entrées affichées</span>
+        <span><strong>${filtered.length}</strong> cartes affichées</span>
         <span><strong>${totalMissingCards}</strong> exemplaires recherchés au total</span>
       `;
     }
@@ -988,7 +1038,7 @@
 
         render();
         const localNote = localCatalog ? ` • Catalogue local : ${localCatalog.source}` : "";
-        statusEl.textContent = `Source : ${sourceInfo.source} (${rawCount} entrées lues, Wishlist ignorée)\n${remote.summary}${localNote}`;
+        statusEl.textContent = `Source : ${sourceInfo.source} (${rawCount} entrées lues, ${items.length} cartes regroupées, Wishlist ignorée)\n${remote.summary}${localNote}`;
       } catch (err) {
         document.getElementById("stats").textContent = "Erreur de chargement";
         statusEl.textContent = err.message || "Erreur inconnue lors du chargement.";
