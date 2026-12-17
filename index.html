@@ -371,7 +371,7 @@
      * https://vladimir-aubrecht.github.io/LorcanaExporter/
      * https://github.com/vladimir-aubrecht/LorcanaExporter
      */
-    // Mets ici le nom de ton image de bannière placée à la racine (ex: "./banniere.jpg")
+    // Remplace par le nom exact du fichier bannière à la racine si tu l'as uploadé (ex: "./banniere_lorcana.jpg")
     const HERO_IMAGE_URL = "";
 
     const RARITY_CATEGORIES = [
@@ -396,13 +396,14 @@
       "Autre": "./commune.png"
     };
 
-    // CSV prioritaire car il fournit directement (Set Number, Card Number)
     const DATA_CANDIDATES = ["./collection.csv", "./collection.json"];
     const LOCAL_CATALOG_CANDIDATES = ["./catalog.json"];
     const REMOTE_SOURCES = [
       { id: "LorcanaJSON FR", url: "https://lorcanajson.org/files/current/fr/allCards.json", lang: "fr" },
       { id: "LorcanaJSON EN", url: "https://lorcanajson.org/files/current/en/allCards.json", lang: "en" }
     ];
+
+    const lorcastCache = new Map();
 
     const state = {
       selectedModes: new Set(),
@@ -529,18 +530,6 @@
         .map(u => u.trim());
     }
 
-    function buildFallbackImageCandidates(setKey, num) {
-      const list = [];
-      if (setKey && num) {
-        const paddedSet = /^\d+$/.test(setKey) ? String(setKey).padStart(3, "0") : setKey;
-        const paddedNum = /^\d+$/.test(num) ? String(num).padStart(3, "0") : num;
-        list.push(`https://api.lorcast.com/v0/cards/${setKey}/${num}/image`);
-        list.push(`https://lorcanajson.org/images/fr/${paddedSet}/${paddedNum}.png`);
-        list.push(`https://lorcanajson.org/images/en/${paddedSet}/${paddedNum}.png`);
-      }
-      return list;
-    }
-
     function extractCardsList(raw) {
       if (Array.isArray(raw)) return raw;
       if (Array.isArray(raw?.cards)) return raw.cards;
@@ -616,6 +605,31 @@
       return { ...catalogs, summary: logs.join(" • ") };
     }
 
+    async function fetchLorcastImageUrl(setKey, num) {
+      if (!setKey || !num) return "";
+      const cacheKey = `${setKey}|${num}`;
+      if (lorcastCache.has(cacheKey)) return lorcastCache.get(cacheKey);
+
+      try {
+        const res = await fetch(`https://api.lorcast.com/v0/cards/${encodeURIComponent(setKey)}/${encodeURIComponent(num)}`);
+        if (!res.ok) {
+          lorcastCache.set(cacheKey, "");
+          return "";
+        }
+        const data = await res.json();
+        const url =
+          data?.image_uris?.digital?.normal ||
+          data?.image_uris?.digital?.large ||
+          data?.image_uris?.digital?.small ||
+          "";
+        lorcastCache.set(cacheKey, url);
+        return url;
+      } catch (_) {
+        lorcastCache.set(cacheKey, "");
+        return "";
+      }
+    }
+
     function resolveMeta(setKey, num, numericId, frMaps, enMaps, localMaps) {
       const key = `${setKey}|${num}`;
       const idStr = numericId !== undefined && numericId !== null ? String(numericId).trim() : "";
@@ -624,15 +638,10 @@
       const enMeta = (setKey || num ? enMaps?.bySetNum.get(key) : null) || (idStr ? enMaps?.byNumericId.get(idStr) : null);
       const localMeta = (setKey || num ? localMaps?.bySetNum.get(key) : null) || (idStr ? localMaps?.byNumericId.get(idStr) : null);
 
-      const chosen = frMeta || enMeta || localMeta;
-      const finalSetKey = setKey || chosen?.setKey || "";
-      const finalNum = num || chosen?.num || idStr;
-
       const imgs = [
         ...(frMeta?.imgs || []),
         ...(enMeta?.imgs || []),
-        ...(localMeta?.imgs || []),
-        ...buildFallbackImageCandidates(finalSetKey, finalNum)
+        ...(localMeta?.imgs || [])
       ];
       return { frMeta, enMeta, localMeta, imgs: [...new Set(imgs)] };
     }
@@ -715,11 +724,17 @@
     }
 
     function renderArtworkHtml(item) {
-      if (!item.imgs || item.imgs.length === 0) {
-        return `<div class="img-fallback"><span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small></div>`;
+      const candidates = item.imgs && item.imgs.length > 0 ? item.imgs : [];
+      if (candidates.length === 0) {
+        return `
+          <div class="img-fallback" data-set="${item.setKey}" data-num="${item.num}" data-name="${item.name.replace(/"/g, '&quot;')}">
+            <span>Chargement visuel...</span>
+            <small>${item.chapterLabel} • #${item.num}</small>
+          </div>
+        `;
       }
-      const candidatesAttr = encodeURIComponent(JSON.stringify(item.imgs));
-      const firstUrl = encodeURI(item.imgs[0]);
+      const candidatesAttr = encodeURIComponent(JSON.stringify(candidates));
+      const firstUrl = encodeURI(candidates[0]);
       return `
         <img
           class="artwork"
@@ -728,6 +743,8 @@
           loading="lazy"
           data-candidates="${candidatesAttr}"
           data-idx="0"
+          data-set="${item.setKey}"
+          data-num="${item.num}"
           onerror="
             const list = JSON.parse(decodeURIComponent(this.dataset.candidates || '[]'));
             const nextIdx = Number(this.dataset.idx || 0) + 1;
@@ -735,11 +752,44 @@
               this.dataset.idx = String(nextIdx);
               this.src = encodeURI(list[nextIdx]);
             } else {
-              this.outerHTML = '<div class=\\'img-fallback\\'><span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small></div>';
+              const box = document.createElement('div');
+              box.className = 'img-fallback';
+              box.dataset.set = this.dataset.set || '';
+              box.dataset.num = this.dataset.num || '';
+              box.dataset.name = this.alt || '';
+              box.innerHTML = '<span>Image indisponible</span><small>${item.chapterLabel} • #${item.num}</small>';
+              this.replaceWith(box);
+              hydrateFallbackImages([box]);
             }
           "
         />
       `;
+    }
+
+    async function hydrateFallbackImages(boxes) {
+      for (const box of boxes) {
+        if (!box || !box.isConnected || box.dataset.hydrated === "1") continue;
+        box.dataset.hydrated = "1";
+        const setKey = box.dataset.set;
+        const num = box.dataset.num;
+        const name = box.dataset.name || "Carte Lorcana";
+        if (!setKey || !num) continue;
+
+        const lorcastUrl = await fetchLorcastImageUrl(setKey, num);
+        if (lorcastUrl && box.isConnected) {
+          const img = document.createElement("img");
+          img.className = "artwork";
+          img.src = encodeURI(lorcastUrl);
+          img.alt = name;
+          img.loading = "lazy";
+          img.onerror = () => {
+            box.innerHTML = `<span>Image indisponible</span><small>${formatChapterLabel(setKey)} • #${num}</small>`;
+          };
+          box.replaceWith(img);
+        } else if (box.isConnected) {
+          box.innerHTML = `<span>Image indisponible</span><small>${formatChapterLabel(setKey)} • #${num}</small>`;
+        }
+      }
     }
 
     function matchesModeSelection(item) {
@@ -789,6 +839,11 @@
       }
 
       grid.replaceChildren(fragment);
+
+      const pendingBoxes = [...grid.querySelectorAll(".img-fallback")];
+      if (pendingBoxes.length > 0) {
+        hydrateFallbackImages(pendingBoxes);
+      }
 
       const totalMissingCards = filtered.reduce((acc, cur) => acc + cur.missingQty, 0);
       document.getElementById("stats").innerHTML = `
