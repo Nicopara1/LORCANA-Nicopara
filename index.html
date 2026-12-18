@@ -357,7 +357,6 @@
     footer.credit a { color: #8ad0fa; text-decoration: none; }
     footer.credit a:hover { text-decoration: underline; }
 
-    /* Ergonomie mobile renforcée : filtres repliables + 2 colonnes */
     @media (max-width: 640px) {
       header { padding: 0.9rem 0.75rem 0.7rem; }
       .controls { padding: 0.75rem; }
@@ -474,21 +473,25 @@
   </footer>
 
   <script>
-    const HERO_IMAGE_URL = "./banniere_peter_pan.jpeg";
+    window.addEventListener("error", (ev) => {
+      const stats = document.getElementById("stats");
+      if (stats && stats.textContent.includes("Chargement")) {
+        stats.textContent = `Erreur JS : ${ev.message || "inconnue"}`;
+      }
+    });
+    window.addEventListener("unhandledrejection", (ev) => {
+      const stats = document.getElementById("stats");
+      if (stats && stats.textContent.includes("Chargement")) {
+        stats.textContent = `Erreur promesse : ${ev.reason?.message || ev.reason || "inconnue"}`;
+      }
+    });
 
-    // Repli manuel optionnel (format AAAA-MM-JJ) si GitHub Pages / API ne répondent pas
+    const HERO_IMAGE_URL = "./banniere_peter_pan.jpeg";
     const COLLECTION_UPDATED_DATE = "";
 
     const RARITY_CATEGORIES = [
-      "Commune",
-      "Peu commune",
-      "Rare",
-      "Super rare",
-      "Légendaire",
-      "Épique",
-      "Enchantée",
-      "Iconique",
-      "Promo"
+      "Commune", "Peu commune", "Rare", "Super rare",
+      "Légendaire", "Épique", "Enchantée", "Iconique", "Promo"
     ];
 
     const RARITY_ICON_URLS = {
@@ -532,11 +535,12 @@
     function initHeroIllustration() {
       if (!HERO_IMAGE_URL) return;
       const box = document.getElementById("heroIllustration");
+      if (!box) return;
       const img = document.createElement("img");
       img.src = encodeURI(HERO_IMAGE_URL);
       img.alt = "Illustration LORCANA-Nicopara";
       img.onerror = () => {
-        box.innerHTML = '<div class="hero-placeholder">Illustration indisponible</div>';
+        box.innerHTML = '<div class="hero-placeholder">Illustration indisponible (vérifier ./banniere_peter_pan.jpeg)</div>';
       };
       box.replaceChildren(img);
     }
@@ -545,11 +549,17 @@
       if (!isoOrHttpDate) return "";
       const dt = new Date(isoOrHttpDate);
       if (Number.isNaN(dt.getTime())) return "";
-      return dt.toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-      });
+      return dt.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+    }
+
+    async function fetchWithTimeout(url, timeoutMs = 2500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { cache: "no-store", signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
     }
 
     async function fetchGithubFileCommitDate(filePath) {
@@ -563,7 +573,7 @@
       const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?path=${encodeURIComponent(cleanPath)}&per_page=1`;
 
       try {
-        const res = await fetch(apiUrl, { cache: "no-store" });
+        const res = await fetchWithTimeout(apiUrl, 2500);
         if (!res.ok) return "";
         const commits = await res.json();
         return commits?.[0]?.commit?.committer?.date || commits?.[0]?.commit?.author?.date || "";
@@ -702,7 +712,7 @@
     async function loadCollectionFile() {
       for (const url of DATA_CANDIDATES) {
         try {
-          const res = await fetch(url, { cache: "no-store" });
+          const res = await fetchWithTimeout(url, 6000);
           if (!res.ok) continue;
           const text = await res.text();
           if (text && text.trim()) {
@@ -720,7 +730,7 @@
     async function loadLocalCatalogIfPresent() {
       for (const url of LOCAL_CATALOG_CANDIDATES) {
         try {
-          const res = await fetch(url, { cache: "no-store" });
+          const res = await fetchWithTimeout(url, 4000);
           if (res.ok) return { maps: buildCatalogMaps(await res.json()), source: url };
         } catch (_) {}
       }
@@ -761,18 +771,10 @@
     function extractImageCandidates(cardObj) {
       if (!cardObj || typeof cardObj !== "object") return [];
       const rawCandidates = [
-        cardObj.image,
-        cardObj.fullImage,
-        cardObj.artCrop,
-        cardObj.images?.full,
-        cardObj.images?.large,
-        cardObj.images?.medium,
-        cardObj.images?.normal,
-        cardObj.images?.small,
-        cardObj.images?.thumbnail,
-        cardObj.foilImages?.full,
-        cardObj.foilImages?.large,
-        cardObj.foilImages?.medium
+        cardObj.image, cardObj.fullImage, cardObj.artCrop,
+        cardObj.images?.full, cardObj.images?.large, cardObj.images?.medium,
+        cardObj.images?.normal, cardObj.images?.small, cardObj.images?.thumbnail,
+        cardObj.foilImages?.full, cardObj.foilImages?.large, cardObj.foilImages?.medium
       ];
       return rawCandidates
         .filter(u => typeof u === "string" && /^https?:\/\//i.test(u.trim()))
@@ -786,9 +788,7 @@
         const merged = [];
         for (const [setCode, setData] of Object.entries(raw.sets)) {
           const cards = Array.isArray(setData?.cards) ? setData.cards : [];
-          for (const c of cards) {
-            merged.push({ ...c, setCode: c.setCode || setCode });
-          }
+          for (const c of cards) merged.push({ ...c, setCode: c.setCode || setCode });
         }
         return merged;
       }
@@ -816,36 +816,29 @@
           rarityCategory,
           imgs
         };
-
         bySetNum.set(`${setKey}|${num}`, meta);
-
         for (const idField of [c.id, c.cardId, c.lorcanaId, c.uniqueId]) {
           if (idField !== null && idField !== undefined && String(idField).trim() !== "") {
             byNumericId.set(String(idField).trim(), meta);
           }
         }
       }
-
       return { bySetNum, byNumericId, count: list.length };
     }
 
     async function fetchRemoteCatalogs() {
       const results = await Promise.allSettled(
         REMOTE_SOURCES.map(async (src) => {
-          const res = await fetch(src.url, { cache: "no-store" });
+          const res = await fetchWithTimeout(src.url, 8000);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           return { src, maps: buildCatalogMaps(await res.json()) };
         })
       );
-
       const catalogs = { fr: null, en: null };
       results.forEach((r, idx) => {
         const src = REMOTE_SOURCES[idx];
-        if (r.status === "fulfilled") {
-          catalogs[src.lang] = r.value.maps;
-        }
+        if (r.status === "fulfilled") catalogs[src.lang] = r.value.maps;
       });
-
       return catalogs;
     }
 
@@ -853,19 +846,11 @@
       if (!setKey || !num) return "";
       const cacheKey = `${setKey}|${num}`;
       if (lorcastCache.has(cacheKey)) return lorcastCache.get(cacheKey);
-
       try {
-        const res = await fetch(`https://api.lorcast.com/v0/cards/${encodeURIComponent(setKey)}/${encodeURIComponent(num)}`);
-        if (!res.ok) {
-          lorcastCache.set(cacheKey, "");
-          return "";
-        }
+        const res = await fetchWithTimeout(`https://api.lorcast.com/v0/cards/${encodeURIComponent(setKey)}/${encodeURIComponent(num)}`, 4000);
+        if (!res.ok) { lorcastCache.set(cacheKey, ""); return ""; }
         const data = await res.json();
-        const url =
-          data?.image_uris?.digital?.normal ||
-          data?.image_uris?.digital?.large ||
-          data?.image_uris?.digital?.small ||
-          "";
+        const url = data?.image_uris?.digital?.normal || data?.image_uris?.digital?.large || data?.image_uris?.digital?.small || "";
         lorcastCache.set(cacheKey, url);
         return url;
       } catch (_) {
@@ -877,43 +862,25 @@
     function resolveMeta(setKey, num, numericId, frMaps, enMaps, localMaps) {
       const key = `${setKey}|${num}`;
       const idStr = numericId !== undefined && numericId !== null ? String(numericId).trim() : "";
-
       const frMeta = (setKey || num ? frMaps?.bySetNum.get(key) : null) || (idStr ? frMaps?.byNumericId.get(idStr) : null);
       const enMeta = (setKey || num ? enMaps?.bySetNum.get(key) : null) || (idStr ? enMaps?.byNumericId.get(idStr) : null);
       const localMeta = (setKey || num ? localMaps?.bySetNum.get(key) : null) || (idStr ? localMaps?.byNumericId.get(idStr) : null);
-
-      const imgs = [
-        ...(frMeta?.imgs || []),
-        ...(enMeta?.imgs || []),
-        ...(localMeta?.imgs || [])
-      ];
+      const imgs = [...(frMeta?.imgs || []), ...(enMeta?.imgs || []), ...(localMeta?.imgs || [])];
       return { frMeta, enMeta, localMeta, imgs: [...new Set(imgs)] };
     }
 
     function upsertGroupedItem(groupedMap, rawEntry) {
-      const groupKey = rawEntry.setKey && rawEntry.num
-        ? `${rawEntry.setKey}|${rawEntry.num}`
-        : `ID|${rawEntry.num}|${rawEntry.name}`;
-
+      const groupKey = rawEntry.setKey && rawEntry.num ? `${rawEntry.setKey}|${rawEntry.num}` : `ID|${rawEntry.num}|${rawEntry.name}`;
       let existing = groupedMap.get(groupKey);
       if (!existing) {
         existing = {
-          key: groupKey,
-          name: rawEntry.name,
-          setKey: rawEntry.setKey,
-          chapterLabel: rawEntry.chapterLabel,
-          num: rawEntry.num,
-          rarityCategory: rawEntry.rarityCategory,
-          rarityIcon: rawEntry.rarityIcon,
-          imgs: rawEntry.imgs,
-          normalQty: 0,
-          foilQty: 0
+          key: groupKey, name: rawEntry.name, setKey: rawEntry.setKey, chapterLabel: rawEntry.chapterLabel,
+          num: rawEntry.num, rarityCategory: rawEntry.rarityCategory, rarityIcon: rawEntry.rarityIcon,
+          imgs: rawEntry.imgs, normalQty: 0, foilQty: 0
         };
         groupedMap.set(groupKey, existing);
       } else {
-        if ((!existing.imgs || existing.imgs.length === 0) && rawEntry.imgs?.length) {
-          existing.imgs = rawEntry.imgs;
-        }
+        if ((!existing.imgs || existing.imgs.length === 0) && rawEntry.imgs?.length) existing.imgs = rawEntry.imgs;
         if (existing.rarityCategory === "Promo" && rawEntry.rarityCategory !== "Promo") {
           existing.rarityCategory = rawEntry.rarityCategory;
           existing.rarityIcon = rawEntry.rarityIcon;
@@ -923,12 +890,8 @@
           existing.chapterLabel = rawEntry.chapterLabel;
         }
       }
-
-      if (rawEntry.isFoil) {
-        existing.foilQty += rawEntry.qty;
-      } else {
-        existing.normalQty += rawEntry.qty;
-      }
+      if (rawEntry.isFoil) existing.foilQty += rawEntry.qty;
+      else existing.normalQty += rawEntry.qty;
     }
 
     function buildItemsFromData(sourceInfo, frMaps, enMaps, localMaps) {
@@ -938,76 +901,41 @@
       if (isJson) {
         const parsedJson = JSON.parse(sourceInfo.text);
         const ownedList = Array.isArray(parsedJson?.OwnedCardQuantitiesV2) ? parsedJson.OwnedCardQuantitiesV2 : [];
-
         for (const entry of ownedList) {
           const qty = parseInt(String(entry?.Quantity ?? "0"), 10) || 0;
           if (qty < 1) continue;
-
-          const typeStr = String(entry?.Type ?? "").toLowerCase().trim();
-          const isFoil = typeStr.includes("foil");
+          const isFoil = String(entry?.Type ?? "").toLowerCase().trim().includes("foil");
           const idVal = entry?.Id;
-
           const { frMeta, enMeta, localMeta, imgs } = resolveMeta("", "", idVal, frMaps, enMaps, localMaps);
           const chosen = frMeta || enMeta || localMeta;
           const setKey = chosen?.setKey || "";
           const num = chosen?.num || String(idVal ?? "");
           const name = frMeta?.name || enMeta?.name || localMeta?.name || `Carte #${num}`;
           const rarityCategory = chosen?.rarityCategory || "Promo";
-
-          upsertGroupedItem(grouped, {
-            name,
-            setKey,
-            chapterLabel: formatChapterLabel(setKey),
-            num,
-            rarityCategory,
-            rarityIcon: getRarityIconUri(rarityCategory),
-            imgs,
-            isFoil,
-            qty
-          });
+          upsertGroupedItem(grouped, { name, setKey, chapterLabel: formatChapterLabel(setKey), num, rarityCategory, rarityIcon: getRarityIconUri(rarityCategory), imgs, isFoil, qty });
         }
         return { items: [...grouped.values()], rawCount: ownedList.length };
       }
 
       const rows = parseCSVRows(sourceInfo.text);
       for (const r of rows) {
-        const rawSet = r["set number"] ?? r.set ?? r["set code"] ?? r.chapter ?? "";
-        const setKey = normalizeSetKey(rawSet);
+        const setKey = normalizeSetKey(r["set number"] ?? r.set ?? r["set code"] ?? r.chapter ?? "");
         const num = String(r["card number"] ?? r.number ?? r.num ?? "").trim();
         const variant = String(r.variant ?? "").toLowerCase().trim();
         const qty = parseInt(String(r.count ?? r.quantity ?? "0").replace(/[^\d-]/g, ""), 10) || 0;
         if ((!setKey && !num) || qty < 1) continue;
-
         const { frMeta, enMeta, localMeta, imgs } = resolveMeta(setKey, num, null, frMaps, enMaps, localMaps);
-        const rarityCategory = r.rarity
-          ? mapRarityCategory(r.rarity)
-          : (frMeta?.rarityCategory || enMeta?.rarityCategory || localMeta?.rarityCategory || "Promo");
+        const rarityCategory = r.rarity ? mapRarityCategory(r.rarity) : (frMeta?.rarityCategory || enMeta?.rarityCategory || localMeta?.rarityCategory || "Promo");
         const name = frMeta?.name || r.name || enMeta?.name || localMeta?.name || `Carte #${num}`;
-        const isFoil = variant.includes("foil");
-
-        upsertGroupedItem(grouped, {
-          name,
-          setKey,
-          chapterLabel: formatChapterLabel(setKey),
-          num,
-          rarityCategory,
-          rarityIcon: getRarityIconUri(rarityCategory),
-          imgs,
-          isFoil,
-          qty
-        });
+        upsertGroupedItem(grouped, { name, setKey, chapterLabel: formatChapterLabel(setKey), num, rarityCategory, rarityIcon: getRarityIconUri(rarityCategory), imgs, isFoil: variant.includes("foil"), qty });
       }
       return { items: [...grouped.values()], rawCount: rows.length };
     }
 
     function renderCardBadges(item) {
       const badges = [];
-      if (item.normalQty >= 1) {
-        badges.push(`<span class="badge badge-normal">Normal x ${item.normalQty}</span>`);
-      }
-      if (item.foilQty >= 1) {
-        badges.push(`<span class="badge badge-foil">Foil x ${item.foilQty}</span>`);
-      }
+      if (item.normalQty >= 1) badges.push(`<span class="badge badge-normal">Normal x ${item.normalQty}</span>`);
+      if (item.foilQty >= 1) badges.push(`<span class="badge badge-foil">Foil x ${item.foilQty}</span>`);
       return badges.join("");
     }
 
@@ -1023,9 +951,7 @@
 
     function createArtworkElement(item) {
       const candidates = item.imgs && item.imgs.length > 0 ? item.imgs : [];
-      if (candidates.length === 0) {
-        return createFallbackBox(item);
-      }
+      if (candidates.length === 0) return createFallbackBox(item);
 
       const img = document.createElement("img");
       img.className = "artwork";
@@ -1036,15 +962,13 @@
       let idx = 0;
       img.addEventListener("error", () => {
         idx += 1;
-        if (idx < candidates.length) {
-          img.src = encodeURI(candidates[idx]);
-        } else {
+        if (idx < candidates.length) img.src = encodeURI(candidates[idx]);
+        else {
           const box = createFallbackBox(item);
           img.replaceWith(box);
           hydrateFallbackImages([box]);
         }
       });
-
       return img;
     }
 
@@ -1052,16 +976,9 @@
       for (const box of boxes) {
         if (!box || !box.isConnected || box.dataset.hydrated === "1") continue;
         box.dataset.hydrated = "1";
-        const setKey = box.dataset.set;
-        const num = box.dataset.num;
-        const name = box.dataset.name || "Carte Lorcana";
+        const { set: setKey, num, name = "Carte Lorcana" } = box.dataset;
         if (!setKey || !num) continue;
-
         const lorcastUrl = await fetchLorcastImageUrl(setKey, num);
         if (lorcastUrl && box.isConnected) {
           const img = document.createElement("img");
-          img.className = "artwork";
-          img.src = encodeURI(lorcastUrl);
-          img.alt = name;
-          img.loading = "lazy";
-          img.add
+          img.className
