@@ -304,7 +304,7 @@
       <div class="hero-banner" id="heroIllustration">
         <div class="hero-placeholder">Emplacement réservé pour l'image d'illustration en haut de page</div>
       </div>
-      <p class="last-updated" id="lastUpdated">Mise à jour de la liste : chargement...</p>
+      <p class="last-updated" id="lastUpdated">Inventaire (collection.csv) : chargement...</p>
     </div>
   </header>
 
@@ -370,6 +370,9 @@
   <script>
     const HERO_IMAGE_URL = "./banniere_peter_pan.jpeg";
 
+    // Repli manuel optionnel (format AAAA-MM-JJ) si GitHub Pages / API ne répondent pas
+    const COLLECTION_UPDATED_DATE = "";
+
     const RARITY_CATEGORIES = [
       "Commune",
       "Peu commune",
@@ -431,26 +434,52 @@
       box.replaceChildren(img);
     }
 
-    function displayLastUpdated(lastModifiedHeader) {
+    function formatDateOnly(isoOrHttpDate) {
+      if (!isoOrHttpDate) return "";
+      const dt = new Date(isoOrHttpDate);
+      if (Number.isNaN(dt.getTime())) return "";
+      return dt.toLocaleDateString("fr-FR", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+    }
+
+    async function fetchGithubFileCommitDate(filePath) {
+      const host = window.location.hostname || "";
+      const parts = window.location.pathname.split("/").filter(Boolean);
+      if (!host.endsWith(".github.io") || parts.length === 0) return "";
+
+      const owner = host.replace(".github.io", "");
+      const repo = parts[0];
+      const cleanPath = filePath.replace(/^\.\//, "");
+      const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?path=${encodeURIComponent(cleanPath)}&per_page=1`;
+
+      try {
+        const res = await fetch(apiUrl, { cache: "no-store" });
+        if (!res.ok) return "";
+        const commits = await res.json();
+        return commits?.[0]?.commit?.committer?.date || commits?.[0]?.commit?.author?.date || "";
+      } catch (_) {
+        return "";
+      }
+    }
+
+    async function displayCollectionDate(sourceInfo) {
       const el = document.getElementById("lastUpdated");
       if (!el) return;
-      if (lastModifiedHeader) {
-        const dt = new Date(lastModifiedHeader);
-        if (!Number.isNaN(dt.getTime())) {
-          const dateStr = dt.toLocaleDateString("fr-FR", {
-            day: "numeric",
-            month: "long",
-            year: "numeric"
-          });
-          const timeStr = dt.toLocaleTimeString("fr-FR", {
-            hour: "2-digit",
-            minute: "2-digit"
-          });
-          el.innerHTML = `Liste mise à jour le <strong>${dateStr}</strong> à <strong>${timeStr}</strong>`;
-          return;
-        }
+
+      const commitIso = await fetchGithubFileCommitDate(sourceInfo.source);
+      const formatted =
+        formatDateOnly(commitIso) ||
+        formatDateOnly(sourceInfo.lastModified) ||
+        formatDateOnly(COLLECTION_UPDATED_DATE);
+
+      if (formatted) {
+        el.innerHTML = `Inventaire (<strong>${escapeHtml(sourceInfo.source.replace(/^\.\//, ""))}</strong>) enregistré le <strong>${formatted}</strong>`;
+      } else {
+        el.textContent = "Inventaire : date d'enregistrement indisponible";
       }
-      el.textContent = "Liste mise à jour : date non fournie par le serveur";
     }
 
     function normalizeSetKey(val) {
@@ -1053,7 +1082,7 @@
 
       try {
         const sourceInfo = await loadCollectionFile();
-        displayLastUpdated(sourceInfo.lastModified);
+        await displayCollectionDate(sourceInfo);
 
         const [remote, localCatalog] = await Promise.all([
           fetchRemoteCatalogs().catch(() => ({ fr: null, en: null })),
@@ -1073,7 +1102,7 @@
         render();
       } catch (err) {
         document.getElementById("stats").textContent = err.message || "Erreur de chargement.";
-        document.getElementById("lastUpdated").textContent = "Liste mise à jour : indisponible";
+        document.getElementById("lastUpdated").textContent = "Inventaire : date d'enregistrement indisponible";
       }
     }
 
