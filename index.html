@@ -26,13 +26,13 @@
       line-height: 1.4;
     }
     header {
-      padding: 1.25rem 1rem;
+      padding: 1.25rem 1rem 0.9rem;
       border-bottom: 1px solid var(--border);
       background: #121720;
     }
     .container { max-width: 1280px; margin: 0 auto; padding: 0 0.5rem; }
     .hero-banner {
-      margin-bottom: 1rem;
+      margin-bottom: 0.75rem;
       border: 1px dashed var(--border);
       border-radius: 10px;
       background: var(--surface);
@@ -54,8 +54,16 @@
       font-size: 0.85rem;
       text-align: center;
     }
-    h1 { margin: 0 0 0.35rem; font-size: 1.4rem; }
-    .subtitle { color: var(--muted); font-size: 0.9rem; margin: 0; }
+    .last-updated {
+      color: var(--muted);
+      font-size: 0.86rem;
+      margin: 0;
+      text-align: center;
+    }
+    .last-updated strong {
+      color: var(--text);
+      font-weight: 600;
+    }
 
     .controls {
       display: flex;
@@ -296,8 +304,7 @@
       <div class="hero-banner" id="heroIllustration">
         <div class="hero-placeholder">Emplacement réservé pour l'image d'illustration en haut de page</div>
       </div>
-      <h1>LORCANA-Nicopara — Cartes Recherchées</h1>
-      <p class="subtitle">Cartes manquantes regroupées par carte (Normal / Foil, hors Wishlist)</p>
+      <p class="last-updated" id="lastUpdated">Mise à jour de la liste : chargement...</p>
     </div>
   </header>
 
@@ -424,6 +431,28 @@
       box.replaceChildren(img);
     }
 
+    function displayLastUpdated(lastModifiedHeader) {
+      const el = document.getElementById("lastUpdated");
+      if (!el) return;
+      if (lastModifiedHeader) {
+        const dt = new Date(lastModifiedHeader);
+        if (!Number.isNaN(dt.getTime())) {
+          const dateStr = dt.toLocaleDateString("fr-FR", {
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+          });
+          const timeStr = dt.toLocaleTimeString("fr-FR", {
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+          el.innerHTML = `Liste mise à jour le <strong>${dateStr}</strong> à <strong>${timeStr}</strong>`;
+          return;
+        }
+      }
+      el.textContent = "Liste mise à jour : date non fournie par le serveur";
+    }
+
     function normalizeSetKey(val) {
       const s = String(val || "").trim().toUpperCase();
       if (/^\d+$/.test(s)) return String(parseInt(s, 10));
@@ -462,7 +491,11 @@
           if (!res.ok) continue;
           const text = await res.text();
           if (text && text.trim()) {
-            return { text: text.replace(/^\uFEFF/, ""), source: url };
+            return {
+              text: text.replace(/^\uFEFF/, ""),
+              source: url,
+              lastModified: res.headers.get("Last-Modified")
+            };
           }
         } catch (_) {}
       }
@@ -1020,6 +1053,8 @@
 
       try {
         const sourceInfo = await loadCollectionFile();
+        displayLastUpdated(sourceInfo.lastModified);
+
         const [remote, localCatalog] = await Promise.all([
           fetchRemoteCatalogs().catch(() => ({ fr: null, en: null })),
           loadLocalCatalogIfPresent().catch(() => null)
@@ -1038,6 +1073,7 @@
         render();
       } catch (err) {
         document.getElementById("stats").textContent = err.message || "Erreur de chargement.";
+        document.getElementById("lastUpdated").textContent = "Liste mise à jour : indisponible";
       }
     }
 
