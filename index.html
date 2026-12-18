@@ -66,37 +66,12 @@
     }
 
     .controls {
-      padding: 1rem;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-    }
-    .controls-toggle-btn {
-      display: none;
-      width: 100%;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.65rem 0.9rem;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .controls-toggle-btn .toggle-badge {
-      background: var(--accent);
-      color: #091018;
-      border-radius: 999px;
-      padding: 0.1rem 0.5rem;
-      font-size: 0.75rem;
-      font-weight: 700;
-      margin-left: 0.4rem;
-    }
-    .controls-panel {
       display: flex;
       flex-direction: column;
       gap: 0.9rem;
+      padding: 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
     }
     .controls-top {
       display: grid;
@@ -238,50 +213,15 @@
       box-shadow: 0 0 0 2px rgba(78, 168, 222, 0.3);
     }
 
-    .stats-bar {
+    .stats {
       padding: 0.75rem 1rem;
       font-size: 0.9rem;
       color: var(--muted);
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      border-bottom: 1px solid var(--border);
-      background: #141923;
-    }
-    .stats-info {
-      display: flex;
-      flex-wrap: wrap;
       gap: 1rem;
+      border-bottom: 1px solid var(--border);
     }
-    .export-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      background: var(--surface-2);
-      color: #bae6fd;
-      border: 1px solid var(--accent);
-      border-radius: 7px;
-      padding: 0.45rem 0.85rem;
-      font-size: 0.84rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s ease, transform 0.1s ease;
-      white-space: nowrap;
-    }
-    .export-btn:hover {
-      background: rgba(78, 168, 222, 0.22);
-    }
-    .export-btn:active {
-      transform: scale(0.98);
-    }
-    .export-btn.copied {
-      background: rgba(34, 197, 94, 0.22);
-      border-color: #22c55e;
-      color: #bbf7d0;
-    }
-
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
@@ -356,38 +296,6 @@
     footer.credit p { margin: 0.25rem 0; }
     footer.credit a { color: #8ad0fa; text-decoration: none; }
     footer.credit a:hover { text-decoration: underline; }
-
-    @media (max-width: 640px) {
-      header { padding: 0.9rem 0.75rem 0.7rem; }
-      .controls { padding: 0.75rem; }
-      .controls-toggle-btn { display: flex; }
-      .controls-panel {
-        display: none;
-        margin-top: 0.75rem;
-        padding-top: 0.75rem;
-        border-top: 1px solid var(--border);
-      }
-      .controls.is-open .controls-panel {
-        display: flex;
-      }
-      .stats-bar {
-        padding: 0.65rem 0.75rem;
-        font-size: 0.82rem;
-      }
-      .export-btn {
-        font-size: 0.78rem;
-        padding: 0.4rem 0.7rem;
-      }
-      .grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.6rem;
-        padding: 0.6rem;
-      }
-      .card-body { padding: 0.5rem; gap: 0.3rem; }
-      .card-title { font-size: 0.8rem; line-height: 1.25; }
-      .card-meta { font-size: 0.7rem; gap: 0.25rem; }
-      .badge { font-size: 0.68rem; padding: 0.18rem 0.38rem; }
-    }
   </style>
 </head>
 <body>
@@ -396,70 +304,57 @@
       <div class="hero-banner" id="heroIllustration">
         <div class="hero-placeholder">Emplacement réservé pour l'image d'illustration en haut de page</div>
       </div>
-      <p class="last-updated" id="lastUpdated">Liste des cartes enregistrées le : chargement...</p>
+      <p class="last-updated" id="lastUpdated">Inventaire (collection.csv) : chargement...</p>
     </div>
   </header>
 
-  <section class="controls" id="controlsSection">
-    <div class="container">
-      <button type="button" class="controls-toggle-btn" id="controlsToggle" aria-expanded="false" aria-controls="controlsPanel">
-        <span>Filtrer les cartes <span id="activeFilterCount" class="toggle-badge" style="display:none;">0</span></span>
-        <span id="controlsToggleIcon">▼</span>
-      </button>
-
-      <div class="controls-panel" id="controlsPanel">
-        <div class="filter-row-block">
-          <div class="filter-row-label">
-            <span>Version manquante</span>
-            <button type="button" class="clear-link" id="clearModes">Réinitialiser</button>
-          </div>
-          <div class="single-line-strip" id="modeButtons">
-            <button type="button" class="mode-btn" data-mode="NON_FOIL" aria-pressed="false">Normal</button>
-            <button type="button" class="mode-btn" data-mode="FOIL" aria-pressed="false">Foil</button>
-          </div>
+  <section class="controls">
+    <div class="container" style="display:contents;">
+      <div class="filter-row-block">
+        <div class="filter-row-label">
+          <span>Version manquante</span>
+          <button type="button" class="clear-link" id="clearModes">Réinitialiser</button>
         </div>
-
-        <div class="filter-row-block">
-          <div class="filter-row-label">
-            <span>Raretés</span>
-            <button type="button" class="clear-link" id="clearRarities">Tout désélectionner</button>
-          </div>
-          <div class="single-line-strip" id="rarityButtons"></div>
+        <div class="single-line-strip" id="modeButtons">
+          <button type="button" class="mode-btn" data-mode="NON_FOIL" aria-pressed="false">Normal</button>
+          <button type="button" class="mode-btn" data-mode="FOIL" aria-pressed="false">Foil</button>
         </div>
+      </div>
 
-        <div class="filter-row-block">
-          <div class="filter-row-label">
-            <span>Chapitres</span>
-            <button type="button" class="clear-link" id="clearSets">Tout désélectionner</button>
-          </div>
-          <div class="single-line-strip" id="setButtons"></div>
+      <div class="filter-row-block">
+        <div class="filter-row-label">
+          <span>Raretés</span>
+          <button type="button" class="clear-link" id="clearRarities">Tout désélectionner</button>
         </div>
+        <div class="single-line-strip" id="rarityButtons"></div>
+      </div>
 
-        <div class="controls-top">
-          <label>
-            Recherche rapide
-            <input id="filterSearch" type="search" placeholder="Nom ou n° de carte..." />
-          </label>
-          <label>
-            Trier par
-            <select id="sortBy">
-              <option value="set_num">Chapitre & Numéro</option>
-              <option value="qty_desc">Quantité manquante (décroissant)</option>
-              <option value="name_asc">Nom (A → Z)</option>
-            </select>
-          </label>
+      <div class="filter-row-block">
+        <div class="filter-row-label">
+          <span>Chapitres</span>
+          <button type="button" class="clear-link" id="clearSets">Tout désélectionner</button>
         </div>
+        <div class="single-line-strip" id="setButtons"></div>
+      </div>
+
+      <div class="controls-top">
+        <label>
+          Recherche rapide
+          <input id="filterSearch" type="search" placeholder="Nom ou n° de carte..." />
+        </label>
+        <label>
+          Trier par
+          <select id="sortBy">
+            <option value="set_num">Chapitre & Numéro</option>
+            <option value="qty_desc">Quantité manquante (décroissant)</option>
+            <option value="name_asc">Nom (A → Z)</option>
+          </select>
+        </label>
       </div>
     </div>
   </section>
 
-  <div class="stats-bar">
-    <div class="stats-info" id="stats">Chargement des données...</div>
-    <button type="button" class="export-btn" id="exportSelectionBtn" title="Copier la liste texte des cartes affichées">
-      Exporter la sélection
-    </button>
-  </div>
-
+  <div class="stats" id="stats">Chargement des données...</div>
   <main class="grid" id="grid"></main>
 
   <footer class="credit">
@@ -473,25 +368,21 @@
   </footer>
 
   <script>
-    window.addEventListener("error", (ev) => {
-      const stats = document.getElementById("stats");
-      if (stats && stats.textContent.includes("Chargement")) {
-        stats.textContent = `Erreur JS : ${ev.message || "inconnue"}`;
-      }
-    });
-    window.addEventListener("unhandledrejection", (ev) => {
-      const stats = document.getElementById("stats");
-      if (stats && stats.textContent.includes("Chargement")) {
-        stats.textContent = `Erreur promesse : ${ev.reason?.message || ev.reason || "inconnue"}`;
-      }
-    });
-
     const HERO_IMAGE_URL = "./banniere_peter_pan.jpeg";
+
+    // Repli manuel optionnel (format AAAA-MM-JJ) si GitHub Pages / API ne répondent pas
     const COLLECTION_UPDATED_DATE = "";
 
     const RARITY_CATEGORIES = [
-      "Commune", "Peu commune", "Rare", "Super rare",
-      "Légendaire", "Épique", "Enchantée", "Iconique", "Promo"
+      "Commune",
+      "Peu commune",
+      "Rare",
+      "Super rare",
+      "Légendaire",
+      "Épique",
+      "Enchantée",
+      "Iconique",
+      "Promo"
     ];
 
     const RARITY_ICON_URLS = {
@@ -519,8 +410,7 @@
       selectedModes: new Set(),
       selectedRarities: new Set(),
       selectedSets: new Set(),
-      allItems: [],
-      lastFiltered: []
+      allItems: []
     };
 
     function escapeHtml(value) {
@@ -535,12 +425,11 @@
     function initHeroIllustration() {
       if (!HERO_IMAGE_URL) return;
       const box = document.getElementById("heroIllustration");
-      if (!box) return;
       const img = document.createElement("img");
       img.src = encodeURI(HERO_IMAGE_URL);
       img.alt = "Illustration LORCANA-Nicopara";
       img.onerror = () => {
-        box.innerHTML = '<div class="hero-placeholder">Illustration indisponible (vérifier ./banniere_peter_pan.jpeg)</div>';
+        box.innerHTML = '<div class="hero-placeholder">Illustration indisponible</div>';
       };
       box.replaceChildren(img);
     }
@@ -549,17 +438,11 @@
       if (!isoOrHttpDate) return "";
       const dt = new Date(isoOrHttpDate);
       if (Number.isNaN(dt.getTime())) return "";
-      return dt.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-    }
-
-    async function fetchWithTimeout(url, timeoutMs = 2500) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        return await fetch(url, { cache: "no-store", signal: controller.signal });
-      } finally {
-        clearTimeout(timer);
-      }
+      return dt.toLocaleDateString("fr-FR", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
     }
 
     async function fetchGithubFileCommitDate(filePath) {
@@ -573,7 +456,7 @@
       const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?path=${encodeURIComponent(cleanPath)}&per_page=1`;
 
       try {
-        const res = await fetchWithTimeout(apiUrl, 2500);
+        const res = await fetch(apiUrl, { cache: "no-store" });
         if (!res.ok) return "";
         const commits = await res.json();
         return commits?.[0]?.commit?.committer?.date || commits?.[0]?.commit?.author?.date || "";
@@ -593,89 +476,10 @@
         formatDateOnly(COLLECTION_UPDATED_DATE);
 
       if (formatted) {
-        el.innerHTML = `Liste des cartes enregistrées le <strong>${formatted}</strong>`;
+        el.innerHTML = `Inventaire (<strong>${escapeHtml(sourceInfo.source.replace(/^\.\//, ""))}</strong>) enregistré le <strong>${formatted}</strong>`;
       } else {
-        el.textContent = "Liste des cartes enregistrées le : date indisponible";
+        el.textContent = "Inventaire : date d'enregistrement indisponible";
       }
-    }
-
-    function updateMobileFilterBadge() {
-      const badge = document.getElementById("activeFilterCount");
-      if (!badge) return;
-      const searchVal = document.getElementById("filterSearch")?.value.trim() || "";
-      const count =
-        state.selectedModes.size +
-        state.selectedRarities.size +
-        state.selectedSets.size +
-        (searchVal ? 1 : 0);
-
-      if (count > 0) {
-        badge.textContent = String(count);
-        badge.style.display = "inline-block";
-      } else {
-        badge.style.display = "none";
-      }
-    }
-
-    function bindMobileToggle() {
-      const section = document.getElementById("controlsSection");
-      const btn = document.getElementById("controlsToggle");
-      const icon = document.getElementById("controlsToggleIcon");
-      if (!section || !btn || !icon) return;
-
-      btn.addEventListener("click", () => {
-        const isOpen = section.classList.toggle("is-open");
-        btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
-        icon.textContent = isOpen ? "▲" : "▼";
-      });
-    }
-
-    function bindExportButton() {
-      const btn = document.getElementById("exportSelectionBtn");
-      if (!btn) return;
-
-      btn.addEventListener("click", async () => {
-        if (!state.lastFiltered.length) return;
-
-        const lines = state.lastFiltered.map(({ item }) => {
-          const variants = [];
-          if (item.normalQty >= 1 && (state.selectedModes.size === 0 || state.selectedModes.has("NON_FOIL"))) {
-            variants.push(`Normal x${item.normalQty}`);
-          }
-          if (item.foilQty >= 1 && (state.selectedModes.size === 0 || state.selectedModes.has("FOIL"))) {
-            variants.push(`Foil x${item.foilQty}`);
-          }
-          return `Ch. ${item.setKey || "?"} #${item.num} — ${item.name} (${variants.join(", ")})`;
-        });
-
-        const textToCopy = lines.join("\n");
-        const originalText = btn.textContent;
-
-        try {
-          if (navigator.clipboard && window.isSecureContext) {
-            await navigator.clipboard.writeText(textToCopy);
-          } else {
-            const ta = document.createElement("textarea");
-            ta.value = textToCopy;
-            ta.style.position = "fixed";
-            ta.style.opacity = "0";
-            document.body.appendChild(ta);
-            ta.focus();
-            ta.select();
-            document.execCommand("copy");
-            document.body.removeChild(ta);
-          }
-          btn.textContent = "Sélection copiée !";
-          btn.classList.add("copied");
-        } catch (_) {
-          btn.textContent = "Échec de la copie";
-        }
-
-        setTimeout(() => {
-          btn.textContent = originalText;
-          btn.classList.remove("copied");
-        }, 2000);
-      });
     }
 
     function normalizeSetKey(val) {
@@ -712,7 +516,7 @@
     async function loadCollectionFile() {
       for (const url of DATA_CANDIDATES) {
         try {
-          const res = await fetchWithTimeout(url, 6000);
+          const res = await fetch(url, { cache: "no-store" });
           if (!res.ok) continue;
           const text = await res.text();
           if (text && text.trim()) {
@@ -730,7 +534,7 @@
     async function loadLocalCatalogIfPresent() {
       for (const url of LOCAL_CATALOG_CANDIDATES) {
         try {
-          const res = await fetchWithTimeout(url, 4000);
+          const res = await fetch(url, { cache: "no-store" });
           if (res.ok) return { maps: buildCatalogMaps(await res.json()), source: url };
         } catch (_) {}
       }
@@ -771,10 +575,18 @@
     function extractImageCandidates(cardObj) {
       if (!cardObj || typeof cardObj !== "object") return [];
       const rawCandidates = [
-        cardObj.image, cardObj.fullImage, cardObj.artCrop,
-        cardObj.images?.full, cardObj.images?.large, cardObj.images?.medium,
-        cardObj.images?.normal, cardObj.images?.small, cardObj.images?.thumbnail,
-        cardObj.foilImages?.full, cardObj.foilImages?.large, cardObj.foilImages?.medium
+        cardObj.image,
+        cardObj.fullImage,
+        cardObj.artCrop,
+        cardObj.images?.full,
+        cardObj.images?.large,
+        cardObj.images?.medium,
+        cardObj.images?.normal,
+        cardObj.images?.small,
+        cardObj.images?.thumbnail,
+        cardObj.foilImages?.full,
+        cardObj.foilImages?.large,
+        cardObj.foilImages?.medium
       ];
       return rawCandidates
         .filter(u => typeof u === "string" && /^https?:\/\//i.test(u.trim()))
@@ -788,7 +600,9 @@
         const merged = [];
         for (const [setCode, setData] of Object.entries(raw.sets)) {
           const cards = Array.isArray(setData?.cards) ? setData.cards : [];
-          for (const c of cards) merged.push({ ...c, setCode: c.setCode || setCode });
+          for (const c of cards) {
+            merged.push({ ...c, setCode: c.setCode || setCode });
+          }
         }
         return merged;
       }
@@ -816,29 +630,36 @@
           rarityCategory,
           imgs
         };
+
         bySetNum.set(`${setKey}|${num}`, meta);
+
         for (const idField of [c.id, c.cardId, c.lorcanaId, c.uniqueId]) {
           if (idField !== null && idField !== undefined && String(idField).trim() !== "") {
             byNumericId.set(String(idField).trim(), meta);
           }
         }
       }
+
       return { bySetNum, byNumericId, count: list.length };
     }
 
     async function fetchRemoteCatalogs() {
       const results = await Promise.allSettled(
         REMOTE_SOURCES.map(async (src) => {
-          const res = await fetchWithTimeout(src.url, 8000);
+          const res = await fetch(src.url, { cache: "no-store" });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           return { src, maps: buildCatalogMaps(await res.json()) };
         })
       );
+
       const catalogs = { fr: null, en: null };
       results.forEach((r, idx) => {
         const src = REMOTE_SOURCES[idx];
-        if (r.status === "fulfilled") catalogs[src.lang] = r.value.maps;
+        if (r.status === "fulfilled") {
+          catalogs[src.lang] = r.value.maps;
+        }
       });
+
       return catalogs;
     }
 
@@ -846,11 +667,19 @@
       if (!setKey || !num) return "";
       const cacheKey = `${setKey}|${num}`;
       if (lorcastCache.has(cacheKey)) return lorcastCache.get(cacheKey);
+
       try {
-        const res = await fetchWithTimeout(`https://api.lorcast.com/v0/cards/${encodeURIComponent(setKey)}/${encodeURIComponent(num)}`, 4000);
-        if (!res.ok) { lorcastCache.set(cacheKey, ""); return ""; }
+        const res = await fetch(`https://api.lorcast.com/v0/cards/${encodeURIComponent(setKey)}/${encodeURIComponent(num)}`);
+        if (!res.ok) {
+          lorcastCache.set(cacheKey, "");
+          return "";
+        }
         const data = await res.json();
-        const url = data?.image_uris?.digital?.normal || data?.image_uris?.digital?.large || data?.image_uris?.digital?.small || "";
+        const url =
+          data?.image_uris?.digital?.normal ||
+          data?.image_uris?.digital?.large ||
+          data?.image_uris?.digital?.small ||
+          "";
         lorcastCache.set(cacheKey, url);
         return url;
       } catch (_) {
@@ -862,25 +691,43 @@
     function resolveMeta(setKey, num, numericId, frMaps, enMaps, localMaps) {
       const key = `${setKey}|${num}`;
       const idStr = numericId !== undefined && numericId !== null ? String(numericId).trim() : "";
+
       const frMeta = (setKey || num ? frMaps?.bySetNum.get(key) : null) || (idStr ? frMaps?.byNumericId.get(idStr) : null);
       const enMeta = (setKey || num ? enMaps?.bySetNum.get(key) : null) || (idStr ? enMaps?.byNumericId.get(idStr) : null);
       const localMeta = (setKey || num ? localMaps?.bySetNum.get(key) : null) || (idStr ? localMaps?.byNumericId.get(idStr) : null);
-      const imgs = [...(frMeta?.imgs || []), ...(enMeta?.imgs || []), ...(localMeta?.imgs || [])];
+
+      const imgs = [
+        ...(frMeta?.imgs || []),
+        ...(enMeta?.imgs || []),
+        ...(localMeta?.imgs || [])
+      ];
       return { frMeta, enMeta, localMeta, imgs: [...new Set(imgs)] };
     }
 
     function upsertGroupedItem(groupedMap, rawEntry) {
-      const groupKey = rawEntry.setKey && rawEntry.num ? `${rawEntry.setKey}|${rawEntry.num}` : `ID|${rawEntry.num}|${rawEntry.name}`;
+      const groupKey = rawEntry.setKey && rawEntry.num
+        ? `${rawEntry.setKey}|${rawEntry.num}`
+        : `ID|${rawEntry.num}|${rawEntry.name}`;
+
       let existing = groupedMap.get(groupKey);
       if (!existing) {
         existing = {
-          key: groupKey, name: rawEntry.name, setKey: rawEntry.setKey, chapterLabel: rawEntry.chapterLabel,
-          num: rawEntry.num, rarityCategory: rawEntry.rarityCategory, rarityIcon: rawEntry.rarityIcon,
-          imgs: rawEntry.imgs, normalQty: 0, foilQty: 0
+          key: groupKey,
+          name: rawEntry.name,
+          setKey: rawEntry.setKey,
+          chapterLabel: rawEntry.chapterLabel,
+          num: rawEntry.num,
+          rarityCategory: rawEntry.rarityCategory,
+          rarityIcon: rawEntry.rarityIcon,
+          imgs: rawEntry.imgs,
+          normalQty: 0,
+          foilQty: 0
         };
         groupedMap.set(groupKey, existing);
       } else {
-        if ((!existing.imgs || existing.imgs.length === 0) && rawEntry.imgs?.length) existing.imgs = rawEntry.imgs;
+        if ((!existing.imgs || existing.imgs.length === 0) && rawEntry.imgs?.length) {
+          existing.imgs = rawEntry.imgs;
+        }
         if (existing.rarityCategory === "Promo" && rawEntry.rarityCategory !== "Promo") {
           existing.rarityCategory = rawEntry.rarityCategory;
           existing.rarityIcon = rawEntry.rarityIcon;
@@ -890,8 +737,12 @@
           existing.chapterLabel = rawEntry.chapterLabel;
         }
       }
-      if (rawEntry.isFoil) existing.foilQty += rawEntry.qty;
-      else existing.normalQty += rawEntry.qty;
+
+      if (rawEntry.isFoil) {
+        existing.foilQty += rawEntry.qty;
+      } else {
+        existing.normalQty += rawEntry.qty;
+      }
     }
 
     function buildItemsFromData(sourceInfo, frMaps, enMaps, localMaps) {
@@ -901,41 +752,76 @@
       if (isJson) {
         const parsedJson = JSON.parse(sourceInfo.text);
         const ownedList = Array.isArray(parsedJson?.OwnedCardQuantitiesV2) ? parsedJson.OwnedCardQuantitiesV2 : [];
+
         for (const entry of ownedList) {
           const qty = parseInt(String(entry?.Quantity ?? "0"), 10) || 0;
           if (qty < 1) continue;
-          const isFoil = String(entry?.Type ?? "").toLowerCase().trim().includes("foil");
+
+          const typeStr = String(entry?.Type ?? "").toLowerCase().trim();
+          const isFoil = typeStr.includes("foil");
           const idVal = entry?.Id;
+
           const { frMeta, enMeta, localMeta, imgs } = resolveMeta("", "", idVal, frMaps, enMaps, localMaps);
           const chosen = frMeta || enMeta || localMeta;
           const setKey = chosen?.setKey || "";
           const num = chosen?.num || String(idVal ?? "");
           const name = frMeta?.name || enMeta?.name || localMeta?.name || `Carte #${num}`;
           const rarityCategory = chosen?.rarityCategory || "Promo";
-          upsertGroupedItem(grouped, { name, setKey, chapterLabel: formatChapterLabel(setKey), num, rarityCategory, rarityIcon: getRarityIconUri(rarityCategory), imgs, isFoil, qty });
+
+          upsertGroupedItem(grouped, {
+            name,
+            setKey,
+            chapterLabel: formatChapterLabel(setKey),
+            num,
+            rarityCategory,
+            rarityIcon: getRarityIconUri(rarityCategory),
+            imgs,
+            isFoil,
+            qty
+          });
         }
         return { items: [...grouped.values()], rawCount: ownedList.length };
       }
 
       const rows = parseCSVRows(sourceInfo.text);
       for (const r of rows) {
-        const setKey = normalizeSetKey(r["set number"] ?? r.set ?? r["set code"] ?? r.chapter ?? "");
+        const rawSet = r["set number"] ?? r.set ?? r["set code"] ?? r.chapter ?? "";
+        const setKey = normalizeSetKey(rawSet);
         const num = String(r["card number"] ?? r.number ?? r.num ?? "").trim();
         const variant = String(r.variant ?? "").toLowerCase().trim();
         const qty = parseInt(String(r.count ?? r.quantity ?? "0").replace(/[^\d-]/g, ""), 10) || 0;
         if ((!setKey && !num) || qty < 1) continue;
+
         const { frMeta, enMeta, localMeta, imgs } = resolveMeta(setKey, num, null, frMaps, enMaps, localMaps);
-        const rarityCategory = r.rarity ? mapRarityCategory(r.rarity) : (frMeta?.rarityCategory || enMeta?.rarityCategory || localMeta?.rarityCategory || "Promo");
+        const rarityCategory = r.rarity
+          ? mapRarityCategory(r.rarity)
+          : (frMeta?.rarityCategory || enMeta?.rarityCategory || localMeta?.rarityCategory || "Promo");
         const name = frMeta?.name || r.name || enMeta?.name || localMeta?.name || `Carte #${num}`;
-        upsertGroupedItem(grouped, { name, setKey, chapterLabel: formatChapterLabel(setKey), num, rarityCategory, rarityIcon: getRarityIconUri(rarityCategory), imgs, isFoil: variant.includes("foil"), qty });
+        const isFoil = variant.includes("foil");
+
+        upsertGroupedItem(grouped, {
+          name,
+          setKey,
+          chapterLabel: formatChapterLabel(setKey),
+          num,
+          rarityCategory,
+          rarityIcon: getRarityIconUri(rarityCategory),
+          imgs,
+          isFoil,
+          qty
+        });
       }
       return { items: [...grouped.values()], rawCount: rows.length };
     }
 
     function renderCardBadges(item) {
       const badges = [];
-      if (item.normalQty >= 1) badges.push(`<span class="badge badge-normal">Normal x ${item.normalQty}</span>`);
-      if (item.foilQty >= 1) badges.push(`<span class="badge badge-foil">Foil x ${item.foilQty}</span>`);
+      if (item.normalQty >= 1) {
+        badges.push(`<span class="badge badge-normal">Normal x ${item.normalQty}</span>`);
+      }
+      if (item.foilQty >= 1) {
+        badges.push(`<span class="badge badge-foil">Foil x ${item.foilQty}</span>`);
+      }
       return badges.join("");
     }
 
@@ -951,7 +837,9 @@
 
     function createArtworkElement(item) {
       const candidates = item.imgs && item.imgs.length > 0 ? item.imgs : [];
-      if (candidates.length === 0) return createFallbackBox(item);
+      if (candidates.length === 0) {
+        return createFallbackBox(item);
+      }
 
       const img = document.createElement("img");
       img.className = "artwork";
@@ -962,13 +850,15 @@
       let idx = 0;
       img.addEventListener("error", () => {
         idx += 1;
-        if (idx < candidates.length) img.src = encodeURI(candidates[idx]);
-        else {
+        if (idx < candidates.length) {
+          img.src = encodeURI(candidates[idx]);
+        } else {
           const box = createFallbackBox(item);
           img.replaceWith(box);
           hydrateFallbackImages([box]);
         }
       });
+
       return img;
     }
 
@@ -976,9 +866,247 @@
       for (const box of boxes) {
         if (!box || !box.isConnected || box.dataset.hydrated === "1") continue;
         box.dataset.hydrated = "1";
-        const { set: setKey, num, name = "Carte Lorcana" } = box.dataset;
+        const setKey = box.dataset.set;
+        const num = box.dataset.num;
+        const name = box.dataset.name || "Carte Lorcana";
         if (!setKey || !num) continue;
+
         const lorcastUrl = await fetchLorcastImageUrl(setKey, num);
         if (lorcastUrl && box.isConnected) {
           const img = document.createElement("img");
-          img.className
+          img.className = "artwork";
+          img.src = encodeURI(lorcastUrl);
+          img.alt = name;
+          img.loading = "lazy";
+          img.addEventListener("error", () => {
+            img.replaceWith(createFallbackBox({ setKey, num, name, chapterLabel: formatChapterLabel(setKey) }));
+          });
+          box.replaceWith(img);
+        }
+      }
+    }
+
+    function getFilteredQty(item) {
+      const hasNormal = item.normalQty >= 1;
+      const hasFoil = item.foilQty >= 1;
+      if (!hasNormal && !hasFoil) return 0;
+
+      if (state.selectedModes.size === 0) {
+        return item.normalQty + item.foilQty;
+      }
+      let total = 0;
+      if (state.selectedModes.has("NON_FOIL") && hasNormal) total += item.normalQty;
+      if (state.selectedModes.has("FOIL") && hasFoil) total += item.foilQty;
+      return total;
+    }
+
+    function render() {
+      const search = document.getElementById("filterSearch").value.trim().toLowerCase();
+      const sortBy = document.getElementById("sortBy").value;
+
+      const filtered = state.allItems
+        .map(item => ({ item, activeQty: getFilteredQty(item) }))
+        .filter(({ item, activeQty }) => {
+          if (activeQty < 1) return false;
+          if (state.selectedRarities.size > 0 && !state.selectedRarities.has(item.rarityCategory)) return false;
+          if (state.selectedSets.size > 0 && !state.selectedSets.has(item.setKey)) return false;
+          if (search && !`${item.name} ${item.num} ${item.chapterLabel} ${item.rarityCategory}`.toLowerCase().includes(search)) return false;
+          return true;
+        });
+
+      filtered.sort((a, b) => {
+        if (sortBy === "qty_desc") return b.activeQty - a.activeQty || a.item.name.localeCompare(b.item.name, "fr");
+        if (sortBy === "name_asc") return a.item.name.localeCompare(b.item.name, "fr");
+        return (Number(a.item.setKey) - Number(b.item.setKey))
+          || a.item.setKey.localeCompare(b.item.setKey, "fr")
+          || (Number(a.item.num) - Number(b.item.num));
+      });
+
+      const grid = document.getElementById("grid");
+      const fragment = document.createDocumentFragment();
+      const pendingBoxes = [];
+
+      for (const { item } of filtered) {
+        const article = document.createElement("article");
+        article.className = "card";
+
+        const media = createArtworkElement(item);
+        if (media.classList.contains("img-fallback")) {
+          pendingBoxes.push(media);
+        }
+
+        const body = document.createElement("div");
+        body.className = "card-body";
+        body.innerHTML = `
+          <div class="card-title">${escapeHtml(item.name)}</div>
+          <div class="card-meta">
+            <span>${escapeHtml(item.chapterLabel)} • #${escapeHtml(item.num)}</span>
+            <img class="rarity-icon" src="${item.rarityIcon}" alt="${escapeHtml(item.rarityCategory)}" title="${escapeHtml(item.rarityCategory)}" />
+          </div>
+          <div class="badges">${renderCardBadges(item)}</div>
+        `;
+
+        article.appendChild(media);
+        article.appendChild(body);
+        fragment.appendChild(article);
+      }
+
+      grid.replaceChildren(fragment);
+
+      if (pendingBoxes.length > 0) {
+        hydrateFallbackImages(pendingBoxes);
+      }
+
+      const totalMissingCards = filtered.reduce((acc, cur) => acc + cur.activeQty, 0);
+      document.getElementById("stats").innerHTML = `
+        <span><strong>${filtered.length}</strong> cartes affichées</span>
+        <span><strong>${totalMissingCards}</strong> exemplaires recherchés au total</span>
+      `;
+    }
+
+    function bindModeButtons() {
+      const buttons = document.querySelectorAll("#modeButtons .mode-btn");
+      for (const btn of buttons) {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.mode;
+          if (state.selectedModes.has(mode)) {
+            state.selectedModes.delete(mode);
+            btn.classList.remove("active");
+            btn.setAttribute("aria-pressed", "false");
+          } else {
+            state.selectedModes.add(mode);
+            btn.classList.add("active");
+            btn.setAttribute("aria-pressed", "true");
+          }
+          render();
+        });
+      }
+      document.getElementById("clearModes").addEventListener("click", () => {
+        state.selectedModes.clear();
+        for (const btn of buttons) {
+          btn.classList.remove("active");
+          btn.setAttribute("aria-pressed", "false");
+        }
+        render();
+      });
+    }
+
+    function buildRarityImageButtons() {
+      const container = document.getElementById("rarityButtons");
+      container.innerHTML = "";
+      for (const rarity of RARITY_CATEGORIES) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "rarity-img-btn";
+        btn.dataset.rarity = rarity;
+        btn.setAttribute("aria-pressed", "false");
+        btn.setAttribute("aria-label", rarity);
+        btn.title = rarity;
+
+        const img = document.createElement("img");
+        img.src = getRarityIconUri(rarity);
+        img.alt = rarity;
+        img.onerror = () => {
+          img.style.display = "none";
+          btn.textContent = rarity[0];
+        };
+
+        btn.appendChild(img);
+        btn.addEventListener("click", () => {
+          if (state.selectedRarities.has(rarity)) {
+            state.selectedRarities.delete(rarity);
+            btn.classList.remove("active");
+            btn.setAttribute("aria-pressed", "false");
+          } else {
+            state.selectedRarities.add(rarity);
+            btn.classList.add("active");
+            btn.setAttribute("aria-pressed", "true");
+          }
+          render();
+        });
+        container.appendChild(btn);
+      }
+      document.getElementById("clearRarities").addEventListener("click", () => {
+        state.selectedRarities.clear();
+        container.querySelectorAll(".rarity-img-btn").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-pressed", "false");
+        });
+        render();
+      });
+    }
+
+    function buildChapterCircleButtons(items) {
+      const container = document.getElementById("setButtons");
+      container.innerHTML = "";
+      const uniqueSets = [...new Set(items.map(i => i.setKey).filter(Boolean))]
+        .sort((a, b) => (Number(a) - Number(b)) || a.localeCompare(b, "fr"));
+
+      for (const setKey of uniqueSets) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chapter-circle-btn";
+        btn.dataset.set = setKey;
+        btn.setAttribute("aria-pressed", "false");
+        btn.textContent = /^\d+$/.test(setKey) ? String(parseInt(setKey, 10)) : setKey;
+        btn.title = formatChapterLabel(setKey);
+
+        btn.addEventListener("click", () => {
+          if (state.selectedSets.has(setKey)) {
+            state.selectedSets.delete(setKey);
+            btn.classList.remove("active");
+            btn.setAttribute("aria-pressed", "false");
+          } else {
+            state.selectedSets.add(setKey);
+            btn.classList.add("active");
+            btn.setAttribute("aria-pressed", "true");
+          }
+          render();
+        });
+        container.appendChild(btn);
+      }
+      document.getElementById("clearSets").addEventListener("click", () => {
+        state.selectedSets.clear();
+        container.querySelectorAll(".chapter-circle-btn").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-pressed", "false");
+        });
+        render();
+      });
+    }
+
+    async function init() {
+      initHeroIllustration();
+      bindModeButtons();
+      buildRarityImageButtons();
+
+      try {
+        const sourceInfo = await loadCollectionFile();
+        await displayCollectionDate(sourceInfo);
+
+        const [remote, localCatalog] = await Promise.all([
+          fetchRemoteCatalogs().catch(() => ({ fr: null, en: null })),
+          loadLocalCatalogIfPresent().catch(() => null)
+        ]);
+
+        const { items } = buildItemsFromData(sourceInfo, remote.fr, remote.en, localCatalog?.maps || null);
+        state.allItems = items;
+        buildChapterCircleButtons(items);
+
+        ["filterSearch", "sortBy"].forEach(id => {
+          const el = document.getElementById(id);
+          el.oninput = () => render();
+          el.onchange = () => render();
+        });
+
+        render();
+      } catch (err) {
+        document.getElementById("stats").textContent = err.message || "Erreur de chargement.";
+        document.getElementById("lastUpdated").textContent = "Inventaire : date d'enregistrement indisponible";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
